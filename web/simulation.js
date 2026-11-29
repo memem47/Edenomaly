@@ -30,9 +30,9 @@ const GROWTH=TERRAIN_FERTILITY,DECAY=[.026,.038,.006,.003,.045,.002];
 const SPECIES_HABITAT=['land','aquatic','dry','rock'];
 const HABITAT_NAMES=['ク','ミ','ス','イ'];
 const DIET_NAMES=['ソ','ザ','ニ'];
-const PIGMENT_CLASSES=['red','yellow','green','blue','purple','pink','white'];
-const PIGMENT_NAMES=['レッド','イエロー','グリーン','ブルー','パープル','ピンク','ホワイト'];
-const PIGMENT_CODES=['ア','キ','ミ','オ','ム','モ','シ'];
+const PIGMENT_CLASSES=['red','yellow','green','blue','purple','pink','white','black'];
+const PIGMENT_NAMES=['レッド','イエロー','グリーン','ブルー','パープル','ピンク','ホワイト','ブラック'];
+const PIGMENT_CODES=['ア','キ','ミ','オ','ム','モ','シ','コ'];
 const BODY_CLASSES=['tiny','medium','large','giant'];
 const SHAPE_CLASSES=['round','oval','long'];
 const STRATEGY_CLASSES=['general','guardian','egg-hunter'];
@@ -46,10 +46,10 @@ export const speciesNameCode=(body,shape,eyes,strategy,repro,thermal)=>{
 };
 // Two extra fields encode visible hue and conspicuous ornaments. Optional
 // suffixes support inspection of historical nine-part classification keys.
-const SPECIES_CATEGORY_PATTERN=/^(land|aquatic|dry|rock)-(plant|mixed|hunter)-(tiny|medium|large|giant)-(round|oval|long)-(blind|few|several|allround)-(general|guardian|egg-hunter)-(repro[012])-(temperate|cold|hot)-(red|yellow|green|blue|purple|pink|white)(?:-(c_[a-z_]+)-(f_[a-z_]+))?$/;
+const SPECIES_CATEGORY_PATTERN=/^(land|aquatic|dry|rock)-(plant|mixed|hunter)-(tiny|medium|large|giant)-(round|oval|long)-(blind|few|several|allround)-(general|guardian|egg-hunter)-(repro[012])-(temperate|cold|hot)-(red|yellow|green|blue|purple|pink|white|black)(?:-(c_[a-z_]+)-(f_[a-z_]+))?$/;
 const NAME_COLORS={
  red:'レッド',yellow:'イエロー',green:'グリーン',blue:'ブルー',
- purple:'パープル',pink:'ピンク',white:'ホワイト',
+ purple:'パープル',pink:'ピンク',white:'ホワイト',black:'ブラック',
  red_purple:'レッドパープル',
  red_yellow:'レッドイエロー',red_green:'レッドグリーン',
  red_blue:'レッドブルー',red_pink:'レッドピンク',
@@ -114,7 +114,8 @@ const colorAnchors=[
 const hueDistance=(a,b)=>Math.abs((a-b+540)%360-180);
 export const speciesColorName=(g,fallback='green')=>{
  if(!g)return PIGMENT_NAMES[Math.max(0,PIGMENT_CLASSES.indexOf(fallback))];
- if(g.albino===1)return 'ホワイト';
+ if(g.pigmentVariant===2||g.dna?.pigmentVariant===2)return 'ブラック';
+  if(g.pigmentVariant===1||g.dna?.pigmentVariant===1)return 'ホワイト';
  const hue=adaptationColor(g).hue;
  // This pair is uncommon, representing purple with a noticeable red cast.
  if(hue>=310&&hue<=322)return 'レッドパープル';
@@ -279,8 +280,8 @@ export const VISIBLE_SPECIES_SKILLS=Object.freeze([
 ]);
 export const visibleSkillMask=g=>VISIBLE_SPECIES_SKILLS.reduce((mask,key,i)=>
  mask|((g.dna?.[key]===1?1:0)<<i),0);
-const VISUAL_KEY=/^vis-([0-6])-([0-2])-([0-2])-([0-3])-([0-5])-([0-2])-([0-1])-([0-2])-([0-9]{1,3})-([0-5])$/;
-const VISUAL_NAME_FAMILY=[...'アキサタナミル'];
+const VISUAL_KEY=/^vis-([0-7])-([0-2])-([0-2])-([0-3])-([0-5])-([0-2])-([0-1])-([0-2])-([0-9]{1,3})-([0-5])$/;
+const VISUAL_NAME_FAMILY=[...'アキサタナミルコ'];
 const VISUAL_NAME_KANA=NAME_SYLLABLES;
 const visualNameDigits=(number,length)=>{
  let result='';
@@ -292,7 +293,7 @@ const visualNameDigits=(number,length)=>{
  return result;
 };
 export const visibleSpeciesCategory=g=>{
- const color=['red','yellow','green','blue','purple','pink','white'].indexOf(pigmentClass(g));
+ const color=['red','yellow','green','blue','purple','pink','white','black'].indexOf(pigmentClass(g));
  const radius=Number(g.r??4);
  const size=radius<5?0:radius<8?1:2;
  const length=Number(g.elongation??1)<1.38?0:Number(g.elongation??1)<2.25?1:2;
@@ -319,7 +320,7 @@ export const speciesNameFromCategory=(key,genome=null)=>{
  const p=speciesClassificationParts(key);
  const family=SHORT_NAME_FAMILY[p.habitat*3+p.diet];
  const values=[p.pigment,p.body,p.shape,p.eyes,p.strategy,p.repro,p.thermal];
- const ranges=[7,4,3,4,3,3,3];
+ const ranges=[8,4,3,4,3,3,3];
  let number=0;
  for(let i=0;i<values.length;i++){
   if(values[i]<0||values[i]>=ranges[i])throw new RangeError('Unknown species trait: '+key);
@@ -334,7 +335,8 @@ export const speciesNameFromCategory=(key,genome=null)=>{
 };
 // Pigment is a derived phenotype, not an additional independent gene.
 export const pigmentClass=g=>{
- if(g.albino===1)return 'white';
+ if(g.pigmentVariant===2||g.dna?.pigmentVariant===2)return 'black';
+ if(g.pigmentVariant===1||g.dna?.pigmentVariant===1)return 'white';
  const hue=adaptationColor(g).hue;
  if(hue<15||hue>=345)return 'red';
  if(hue<75)return 'yellow';
@@ -349,7 +351,8 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // This does not add cosmetic alleles or consume simulation randomness.
 // Legacy genomes keep their previous palette, since they lack six DNA stats.
 export const adaptationColor=g=>{
- if(g.albino===1)return {hue:0,saturation:4,lightness:91};
+ if(g.pigmentVariant===2||g.dna?.pigmentVariant===2)return {hue:230,saturation:12,lightness:12};
+ if(g.pigmentVariant===1||g.dna?.pigmentVariant===1)return {hue:210,saturation:5,lightness:91};
  const wet=clamp(g.wet??0,0,1),dry=clamp(g.dry??0,0,1),rock=clamp(g.rock??0,0,1);
  const anchors=[[118,.42],[199,2.5*wet*wet],[32,2.4*dry*dry],[280,2.4*rock*rock]];
  let x=0,y=0;
@@ -821,7 +824,9 @@ export class Ecosystem{
    intellect:this.rand()<.045?roll(8,10):roll(2,7),adaptation:roll(3,8),fertility:roll(3,7),
    diet:this.rand()<.85?this.range(0,.32):this.range(.38,.93),
    aquatic,repro:(()=>{const r=this.rand();return r<.004?1:r<.006?2:0;})(),
-   biome,thermal,social:this.range(.25,.8),albino:this.rand()<.0015?1:0,
+   biome,thermal,social:this.range(.25,.8),albino:0,
+   // Purely a body-color lineage, never an abnormality or health modifier.
+   pigmentVariant:(()=>{const r=this.rand();return r<.0005?2:r<.0085?1:0;})(),
    skillWaterGardening:this.rand()<.045?1:0,
    skillCultivate:this.rand()<.055?1:0,
    skillPondBuilder:this.rand()<.018?1:0,
@@ -865,6 +870,9 @@ export class Ecosystem{
     let value=previous;
     if(key.startsWith('skill')){if(this.rand()<.16)value=1-value;}
     else if(['aquatic','albino'].includes(key)){if(this.rand()<.06)value=1-value;}
+    else if(key==='pigmentVariant'){
+     if(this.rand()<.14)value=previous===0?(this.rand()<.985?1:2):0;
+    }
     else if(['repro','biome'].includes(key)){if(this.rand()<.15){
      // Exclude the previous allele: an attempted discrete mutation
      // should not silently assign the current value.
