@@ -83,6 +83,7 @@ export class GameSession{
    const other=this.world.introduce(point.x,point.y,1,founder);
    if(other.individuals>0)used.add(this.world.category(founder));
   }
+  this.world.founderSpeciesCount=this.world.species.size;
   this.founderCount=used.size;this.exploration=options.exploration===true;
   this.active=true;this.points=(this.world.wildernessMode?300:15)+(options.reserve===true?5:0);
   this.maxGeneration=0;this.lastDiscoveries=this.world.runScore.discoveries;this.lastMigrations=this.world.migrations;
