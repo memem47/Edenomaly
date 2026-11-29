@@ -125,6 +125,64 @@ const screens=mountFounderScreens({
  },
  onContinue:resume=>{acc=0;running=resume&&!session.finished;update();render();}
 });
+// Autonomous trials run in a dedicated module Worker: the visible game and
+// its random state are untouched. Partial experiment data remains downloadable.
+let autoWorker=null,autoFiles=[],autoSummaries=[];
+const autoFinished=(message)=>{
+ $('startAutoTest').disabled=false;$('stopAutoTest').disabled=true;
+ $('downloadAutoTest').disabled=autoFiles.length===0;
+ $('autoTestStatus').textContent=message;
+ autoWorker?.terminate();autoWorker=null;
+};
+$('startAutoTest').onclick=()=>{
+ if(autoWorker)return;
+ if(typeof Worker==='undefined'){
+  $('autoTestStatus').textContent='Web Worker非対応です。PCのNode.js版 npm run auto-play を使用してください。';return;
+ }
+ autoFiles=[];autoSummaries=[];
+ $('downloadAutoTest').disabled=true;$('startAutoTest').disabled=true;$('stopAutoTest').disabled=false;
+ const runs=Math.max(1,Math.min(100,Math.floor(Number($('autoRuns').value)||3)));
+ const steps=Math.max(50,Math.min(200000,Math.floor(Number($('autoSteps').value)||3000)));
+ const config={runs,steps,interval:100,seed:1+Math.floor(Math.random()*2000000000),
+  map:$('autoMap').value,founders:$('autoFounders').value,
+  policy:$('autoPolicy').value,version:BUILD_VERSION};
+ $('autoTestStatus').textContent='無人実験を開始：'+runs+'試行、各最大'+steps+'ステップ';
+ try{
+  autoWorker=new Worker(new URL('./auto-play-worker.js?v=2026.11.30.1',import.meta.url),{type:'module'});
+  autoWorker.onmessage=event=>{
+   const data=event.data??{};
+   if(data.type==='trial'){
+    autoSummaries.push(data.summary);autoFiles.push(...data.files);
+    $('downloadAutoTest').disabled=false;
+    $('autoTestStatus').textContent=data.done+'/'+data.total+'試行完了：'+
+     data.summary.map+'／'+data.summary.steps+'ステップ／'+
+     (data.summary.endReason==='extinction'?'絶滅':'上限到達')+
+     '／累計発見種'+data.summary.knownSpecies;
+   }else if(data.type==='done'){
+    autoFiles.push(...data.files);
+    autoFinished((data.partial?'中断':'完了')+'：'+autoSummaries.length+
+     '試行、検出課題 '+(data.diagnostics?.issues??[]).map(issue=>issue.code).join('、')+
+     '。CSV・分析ZIPを保存できます。');
+   }else if(data.type==='error')autoFinished('自動実験エラー：'+data.message);
+  };
+  autoWorker.onerror=e=>autoFinished('自動実験エラー：'+(e.message??'Workerが停止しました'));
+  autoWorker.postMessage({type:'start',options:config});
+ }catch(e){autoFinished('開始失敗：'+String(e));}
+};
+$('stopAutoTest').onclick=()=>{
+ if(!autoWorker)return;
+ autoFiles.push(['partial-summary.json',JSON.stringify(autoSummaries,null,2)]);
+ autoFinished('中断：'+autoSummaries.length+'試行を保存可能。進行中の試行は保存されません。');
+};
+$('downloadAutoTest').onclick=()=>{
+ if(!autoFiles.length)return;
+ try{
+  const url=URL.createObjectURL(zipFiles(autoFiles)),a=document.createElement('a');
+  a.href=url;a.download='edenomaly-auto-play-'+BUILD_VERSION+'.zip';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+ }catch(e){$('autoTestStatus').textContent='保存できませんでした：'+String(e);}
+};
 const knownSpecies=new Set();
 $('openFounderEditor').onclick=()=>{
  if(game.introducedCount>0&&playMode==='game')return;
