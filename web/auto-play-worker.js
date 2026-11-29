@@ -1,5 +1,5 @@
 // Browser counterpart to npm run auto-play; runs completely off the UI thread.
-import {runAutoTrial,analyzeAutoRuns,toCSV,fields,timelineFields,actionFields} from './auto-play-core.js';
+import {runAutoTrial,analyzeAutoRuns,toCSV,fields,timelineFields,actionFields,achievementFields} from './auto-play-core.js';
 import {speciesReport,speciesCSV} from './species-statistics.js';
 let cancelled=false,working=false;
 self.onmessage=async event=>{
@@ -24,6 +24,7 @@ self.onmessage=async event=>{
     files:[
      [filename+'-timeline.csv',toCSV(trial.timeline,timelineFields)],
      [filename+'-interventions.csv',toCSV(trial.interventions,actionFields)],
+     [filename+'-milestones.csv',toCSV(trial.achievements,achievementFields)],
      [filename+'-species.csv',speciesCSV(speciesReport(trial.world,{run:seed,version:config.version??'development'}))]
     ]});
    // Give the worker a message-processing opportunity between trials.
