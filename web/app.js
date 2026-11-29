@@ -3,13 +3,13 @@ import {mountFounderScreens} from './founder-screens.js?v=2026.11.28.4';
 import {mountDashboardTabs} from './dashboard-tabs.js?v=2026.11.28.4';
 import {abilityListHTML} from './ability-bars.js?v=2026.11.28.4';
 import {BASIC_STAT_GROUPS,basicStatScore} from './basic-stat-score.js';
-import {Ecosystem,WORLD,TERRAIN_NAMES,TERRAIN_COLORS,dietProfile,terrainFitness,TERRAIN_FERTILITY,TERRAIN_LEVEL_NAMES,vitality,morphology,adaptationColor,parentalMutationChance,eggPredationDrive,protectiveDrive,thermalFitness,lifeDrain,longevityUpkeep,genomeCode} from './simulation.js?v=2026.11.29.1';
-import {GameSession,parseMeta,settleMeta} from './game-mode.js?v=2026.11.29.1';
+import {Ecosystem,WORLD,TERRAIN_NAMES,TERRAIN_COLORS,dietProfile,terrainFitness,TERRAIN_FERTILITY,TERRAIN_LEVEL_NAMES,vitality,morphology,adaptationColor,parentalMutationChance,eggPredationDrive,protectiveDrive,thermalFitness,lifeDrain,longevityUpkeep,genomeCode} from './simulation.js?v=2026.11.29.2';
+import {GameSession,parseMeta,settleMeta} from './game-mode.js?v=2026.11.29.2';
 import {defaultGameStartSite,randomGameFounder,freshGameSeed} from './quick-start.js?v=2026.11.28.4';
 import {mountGameUI} from './game-ui.js?v=2026.11.28.4';
 import {placementAssessment,populationDiagnosis} from './survival-guidance.js?v=2026.11.28.4';
 import {fitView,screenToWorld,zoomAround,panBy,MAX_ZOOM,ZOOM_STEP} from './viewport.js?v=2026.11.08.12';
-import {drawWorld,drawChart} from './renderer.js?v=2026.11.28.10';
+import {drawWorld,drawChart} from './renderer.js?v=2026.11.29.2';
 import {EcologyLogbook,observeEcology,ECOLOGY_LOG_FIELDS} from './ecology-log.js?v=2026.11.14.2';
 import {gameRunReport,saveGameRunReport,readGameRunHistory} from './game-run-log.js?v=2026.11.14.2';
 import {SpeciesLogbook,speciesReport,csvCell} from './species-statistics.js';
@@ -21,7 +21,7 @@ const $=id=>document.getElementById(id);
 const dashboard=mountDashboardTabs(document);
 // Release label is bundled with the running source; comparison uses a
 // separately published manifest from the repository's main branch.
-const BUILD_VERSION='2026.11.29.1';
+const BUILD_VERSION='2026.11.29.2';
 const VERSION_SOURCE='https://raw.githubusercontent.com/memem47/Edenomaly/main/web/version.json';
 $('buildVersion').textContent=BUILD_VERSION;
 async function checkLatestVersion(){
@@ -365,7 +365,7 @@ function update(){
    '（相関であり介入による効果とは限りません）':
    session.pendingImpact?'介入後100ステップの結果を計測中':'';
   $('interventionHelp').textContent=playMode==='game'?
-   '🌱 種まき5pt＝植物をすぐ増やす（水分不足では発芽しない・地力は増えない）。🌿 土壌改良10pt＝植物を発生させず地力を長く高める。合わせると定着しやすい。'+' ✨ 希少イベントで大型報酬：長寿個体35pt／3種共存30pt／5種共存65pt／生命による池づくり60pt／天使・悪魔の羽を両方発見120pt。🌲 広域植生再生40pt・🏞️ 広域生命保護区50pt・🌊 湖沼造成75pt・🏔 大地改造1000pt・🧬 突然変異の波2000pt・✨ 進化の聖域4000ptに加え、🌱 自動種まき機240pt／💧 自動給水機220pt（各600ステップ）を選べます。'+impactText:
+   '🌱 種まき5pt＝即効（植物だけ）／🌱 緊急広域種まき40pt＝即効で広範囲／🌿 土壌改良10pt＝地力だけを長期改善／🌱 自動種まき240pt＝600step周期投入／💧 自動給水220pt＝土壌と池の水分。🛡 保護区は生存を守り、✨ 進化の聖域はさらに局所交配の変異率を上げる。'+' ✨ 希少イベントで大型報酬：長寿個体35pt／3種共存30pt／5種共存65pt／生命による池づくり60pt／天使・悪魔の羽を両方発見120pt。🌲 広域植生再生40pt・🏞️ 広域生命保護区50pt・🌊 湖沼造成75pt・🏔 大地改造1000pt・🧬 突然変異の波2000pt・✨ 進化の聖域4000ptに加え、🌱 自動種まき機240pt／💧 自動給水機220pt（各600ステップ）を選べます。'+impactText:
    'テストモードでは従来どおり自由に操作できます。';
  for(const button of document.querySelectorAll('[data-mode]')){
   const kind=button.dataset.mode;
@@ -374,13 +374,13 @@ function update(){
   if(kind==='fertilize')button.textContent=playMode==='game'?'🌿 土壌改良・長期（10pt）':'🌱 土壌改良';
   if(kind==='nursery')button.textContent=playMode==='game'?'🪺 繁殖保護区（7pt）':'🪺 繁殖保護区（ゲーム専用）';
   if(kind==='oasis')button.textContent=playMode==='game'?'💧 給水拠点（6pt）':'💧 給水拠点（ゲーム専用）';
-  if(kind==='reserveForest')button.textContent=playMode==='game'?'🌲 広域の森を再生（40pt）':'🌲 広域の森を再生（ゲーム専用）';
+  if(kind==='reserveForest')button.textContent=playMode==='game'?'🌱 緊急広域種まき（40pt）':'🌱 緊急広域種まき（ゲーム専用）';
   if(kind==='sanctuary')button.textContent=playMode==='game'?'🏞️ 広域保護区（50pt）':'🏞️ 広域保護区（ゲーム専用）';
   if(kind==='autoSeeder')button.textContent=playMode==='game'?'🌱 自動種まき機（240pt）':'🌱 自動種まき機（ゲーム専用）';
   if(kind==='autoIrrigator')button.textContent=playMode==='game'?'💧 自動給水機（220pt）':'💧 自動給水機（ゲーム専用）';
   if(kind==='worldShaper')button.textContent=playMode==='game'?'🏔 大地改造（1000pt）':'🏔 大地改造（ゲーム専用）';
   if(kind==='mutationPulse')button.textContent=playMode==='game'?'🧬 突然変異の波（2000pt）':'🧬 突然変異の波（ゲーム専用）';
-  if(kind==='evolutionSanctuary')button.textContent=playMode==='game'?'✨ 進化の聖域（4000pt）':'✨ 進化の聖域（ゲーム専用）';
+  if(kind==='evolutionSanctuary')button.textContent=playMode==='game'?'✨ 進化の聖域・変異強化（4000pt）':'✨ 進化の聖域（ゲーム専用）';
   if(kind==='lakeMaker')button.textContent=playMode==='game'?'🌊 湖を造成（75pt）':'🌊 湖を造成（ゲーム専用）';
   if(kind==='veteranCare')button.textContent=playMode==='game'?'🛡 長寿個体支援（9pt）':'🛡 長寿個体支援（ゲーム専用）';
   if(kind==='clinic')button.textContent=playMode==='game'?'🩺 防疫・治療（9pt）':'🩺 防疫（ゲーム専用）';
