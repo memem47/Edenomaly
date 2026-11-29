@@ -60,9 +60,13 @@ export const GAME_PHASES=Object.freeze([
  {name:'競争と共存',goal:'複数の生存戦略を保ちながら四季を越す'},
  {name:'未知の進化',goal:'希少種や長期生存・生態系の歴史を発見する'}
 ]);
+export const CHALLENGE_UNLOCK_PHASES=Object.freeze({
+ reserveForest:1,autoSeeder:1,autoIrrigator:1,lakeMaker:1,
+ sanctuary:2,worldShaper:2,mutationPulse:3,evolutionSanctuary:3
+});
 export class GameSession{
  constructor(world){this.world=world;this.reset();}
- reset(){this.rewardClaimed=false;this.active=false;this.finished=false;this.points=0;this.earned=0;this.spent=0;this.milestones=new Set();this.maxGeneration=0;this.lastDiscoveries=0;this.lastMigrations=0;this.finalScore=0;this.reward=0;this.interventionHistory=[];this.pendingImpact=null;this.lastImpact=null;this.phase=0;this.exploration=false;this.founderCount=1;}
+ reset(){this.rewardClaimed=false;this.active=false;this.finished=false;this.points=0;this.earned=0;this.spent=0;this.milestones=new Set();this.maxGeneration=0;this.lastDiscoveries=0;this.lastMigrations=0;this.finalScore=0;this.reward=0;this.interventionHistory=[];this.pendingImpact=null;this.lastImpact=null;this.phase=0;this.exploration=false;this.founderCount=1;this.achievementHistory=[];}
  start(x,y,options={}){
   if(this.active||this.finished||this.world.introducedCount>0)return false;
   const count=Math.max(1,Math.min(3,Math.trunc(Number(options.founderCount)||1)));
@@ -93,6 +97,7 @@ export class GameSession{
  grant(key,amount,label){
   if(this.milestones.has(key)||!this.active||this.finished)return false;
   this.milestones.add(key);this.points+=amount;this.earned+=amount;
+  this.achievementHistory.push({step:this.world.tick,key,label,points:amount,phase:this.phase});
   this.world.log('info','達成：'+label+' / 介入ポイント +'+amount);
   return true;
  }
@@ -150,6 +155,8 @@ export class GameSession{
   if(livingCategories.size>=5)this.grant('rare:coexist5',65,'希少：5種が同時に共存');
   if((w.cultivationEvents??0)>0)this.grant('rare:farmer',25,'希少：種まきによる餌場の造成');
   if((w.pondCreationEvents??0)>0)this.grant('rare:pond',60,'希少：生命が水場を造成');
+  if((w.excavationEvents??0)>0)this.grant('rare:digging',30,'生態系の歴史：初めての穴掘り');
+  if((w.rainPondEvents??0)>0)this.grant('rare:rainPond',60,'生態系の歴史：雨水から池・水路が誕生');
   if([...w.species.values()].some(sp=>appendageProgression(sp.genome).stage===4)&&
      [...w.species.values()].some(sp=>appendageProgression(sp.genome).stage===5))
    this.grant('rare:dualwings',120,'究極：天使型・悪魔型の両方を発見');
@@ -196,6 +203,7 @@ export class GameSession{
  }
  canIntervene(kind,x,y){
   if(!this.active||this.finished||!INTERVENTIONS[kind]||this.points<INTERVENTIONS[kind].cost)return false;
+  if(this.exploration&&this.phase<(CHALLENGE_UNLOCK_PHASES[kind]??0))return false;
   const w=this.world;
   if(kind==='rain')return true;
   if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||y<0||x>=WORLD.width||y>=WORLD.height)return false;
