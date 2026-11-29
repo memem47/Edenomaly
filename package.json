@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node --test web/*.test.mjs",
     "headless": "node web/headless-cli.mjs",
-    "name-audit": "node web/name-audit.mjs"
+    "name-audit": "node web/name-audit.mjs",
+    "auto-play": "node web/auto-play-cli.mjs"
   }
 }
