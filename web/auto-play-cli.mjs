@@ -6,7 +6,7 @@ import {resolve,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {speciesReport,speciesCSV} from './species-statistics.js';
 
-import {COLORS,POLICIES,fields,timelineFields,actionFields,toCSV,runAutoTrial,analyzeAutoRuns} from './auto-play-core.js';
+import {COLORS,POLICIES,fields,timelineFields,actionFields,achievementFields,toCSV,runAutoTrial,analyzeAutoRuns} from './auto-play-core.js';
 export function parseAutoArgs(args){
  const opts={seed:1001,runs:10,steps:6000,interval:100,actionInterval:80,
   map:'random',founders:'random',policy:'random',out:'results/auto-play'};
@@ -48,6 +48,7 @@ export async function main(args=process.argv.slice(2)){
   const name='run-'+String(run).padStart(4,'0')+'-seed-'+seed;
   await writeFile(join(out,name+'-timeline.csv'),toCSV(result.timeline,timelineFields),'utf8');
   await writeFile(join(out,name+'-interventions.csv'),toCSV(result.interventions,actionFields),'utf8');
+  await writeFile(join(out,name+'-milestones.csv'),toCSV(result.achievements,achievementFields),'utf8');
   await writeFile(join(out,name+'-species.csv'),
    speciesCSV(speciesReport(result.world,{run:seed,version})),'utf8');
   (byMap[result.summary.map]??=[]).push({run,seed,ranking:result.rankings});
