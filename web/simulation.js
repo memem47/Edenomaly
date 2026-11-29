@@ -2865,9 +2865,8 @@ export class Ecosystem{
    if(changed&&this.tick%120===0)this.log('info',(z.kind==='autoSeeder'?'自動種まき機':'自動給水機')+'：'+changed+'マスを維持');
   }
  }
- // A player-managed soil intervention raises local primary production.
- // There is no population-number gating; the added biomass must still grow,
- // be eaten, and compete for space just like naturally occurring resources.
+ // Long-lived fertility upgrade. Does not seed grass, waterweed or change
+ // terrain: planting and soil enrichment have independent strategic roles.
  fertilize(x,y,radius=3){
   const cx=Math.floor(x/CELL),cy=Math.floor(y/CELL);
   let treated=0;
@@ -2875,15 +2874,10 @@ export class Ecosystem{
    if(dx*dx+dy*dy>radius*radius)continue;
    const xx=cx+dx,yy=cy+dy;if(xx<0||xx>=NX||yy<0||yy>=NY)continue;
    const id=yy*NX+xx,t=this.tiles[id];
-   if(t===3||t===5)continue;
+   if(t!==0&&t!==2&&t!==4||this.soil[id]>=90)continue;
    this.soil[id]=Math.min(100,this.soil[id]+65);
-   if(t===2&&this.grass[id]===0&&this.water[id]<=0){
-    this.tiles[id]=0;this.grass[id]=8;
-   }
-   if(t===1&&this.water[id]>0&&this.waterweed[id]<=.001)this.waterweed[id]=5;
    treated++;
   }
-  // Painting may run many times during a drag; avoid flooding the event log.
   return treated;
  }
  // Game-mode landscape sculpting: exactly one 20px tile per purchase.
