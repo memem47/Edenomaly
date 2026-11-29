@@ -6,7 +6,8 @@ import {randomGameFounder} from './quick-start.js';
 import {observeEcology} from './ecology-log.js';
 export const COLORS=['balanced','arid','wetland','rocky','cold','wilderness'];
 export const POLICIES=['random','none'];
-export const fields=['run','seed','map','founders','endReason','steps','population','eggs','peak','knownSpecies','livingSpecies','generation','phase','pointsEarned','pointsSpent','actions','births','deaths','starvation','dehydration','predation','infection','grassCellsStart','grassCellsEnd','pondCellsStart','pondCellsEnd','seedRainCount','cultivationEvents','excavationEvents','rainPondEvents','durationMs'];
+export const fields=['run','seed','map','founders','endReason','steps','population','eggs','peak','knownSpecies','livingSpecies','generation','phase','pointsEarned','pointsSpent','actions','births','deaths','starvation','dehydration','predation','infection','grassCellsStart','grassCellsEnd','pondCellsStart','pondCellsEnd','seedRainCount','cultivationEvents','excavationEvents','rainPondEvents',
+ 'championName','championScore','championStamina','championDiet','championFitness','milestones','durationMs'];
 export const timelineFields=['run','seed','map','step','phase','population','adults','juveniles','eggs','livingSpecies','discoveredSpecies','maxGeneration','herbivores','omnivores','carnivores','grass','waterweed','food','water','meanEnergy','meanHpPercent','infected','births','deaths','deathStarvation','deathPredation','deathInfection','temperature','season','points','grassCells','pondCells'];
 export const actionFields=['run','seed','map','step','kind','cost','x','y','pointsBefore','pointsAfter'];
 const esc=x=>/[,\n"\r]/.test(String(x??''))?'"'+String(x??'').replaceAll('"','""')+'"':String(x??'');
@@ -97,6 +98,7 @@ export function runAutoTrial({seed=1001,steps=6000,interval=100,actionInterval=8
  const obs=observeEcology(w);
  const endReason=w.units.length===0&&w.eggs.length===0?'extinction':'step_limit';
  const top=rankChallengeSpecies(w,12);
+ const winner=top[0]??null;
  const ms=Math.round(performance.now()-started);
  const deaths=w.deathCauses;
  const summary={
@@ -111,7 +113,11 @@ export function runAutoTrial({seed=1001,steps=6000,interval=100,actionInterval=8
   grassCellsEnd:countTiles(w,0),pondCellsStart:beginWater,
   pondCellsEnd:countTiles(w,1),seedRainCount:w.seedRainCount,
   cultivationEvents:w.cultivationEvents,excavationEvents:w.excavationEvents,
-  rainPondEvents:w.rainPondEvents,durationMs:ms
+  rainPondEvents:w.rainPondEvents,
+  championName:winner?.name??'',championScore:winner?.score??0,
+  championStamina:winner?.stamina??null,championDiet:winner?.diet??null,
+  championFitness:winner?.fitness??null,milestones:session.achievementHistory.length,
+  durationMs:ms
  };
  return {summary,timeline,interventions,rankings:top,world:w,session};
 }
@@ -127,6 +133,8 @@ export function analyzeAutoRuns(runs){
   return [map,{runs:arr.length,extinctions:arr.filter(r=>r.endReason==='extinction').length,
    meanSteps:average('steps'),meanPeak:average('peak'),
    meanDiscoveredSpecies:average('knownSpecies'),meanSurvivors:average('population'),
+   meanWinnerStamina:average('championStamina'),meanWinnerDiet:average('championDiet'),
+   meanWinnerFitness:average('championFitness'),
    meanGrassExpansion:+(arr.reduce((n,r)=>n+r.grassCellsEnd-r.grassCellsStart,0)/arr.length).toFixed(1)}];
  }));
  const issues=[];
