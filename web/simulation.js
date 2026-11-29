@@ -899,7 +899,7 @@ export class Ecosystem{
  expressGeneticPair(key,pair){
   return expressAllelePair(key,pair);
  }
- recombine(a,b,ageA=0,ageB=0){
+ recombine(a,b,ageA=0,ageB=0,location=null){
   if(a.genomeModel!==2||b.genomeModel!==2)return this.recombineLegacy(a,b);
   // Each parent forms one gamete per chromosome, with occasional crossovers.
   // The first allele in each child pair is maternal, the second paternal.
@@ -907,7 +907,10 @@ export class Ecosystem{
   const child=expressDNA({dna,alleles});
   // More opportunities for true heritable variation; species still require
   // an expressed classification difference and an actual living individual.
-  const chance=Math.min(.95,parentalMutationChance(ageA,ageB)+(this.tick<(this.mutationPulseUntil??0)?.25:0));
+  const evolved=location&&this.supportZones.some(z=>z.kind==='evolutionSanctuary'&&z.until>this.tick&&
+   (z.x-location.x)**2+(z.y-location.y)**2<=115**2);
+  const chance=Math.min(.95,parentalMutationChance(ageA,ageB)+
+   (this.tick<(this.mutationPulseUntil??0)?.25:0)+(evolved?.30:0));
   if(this.rand()>=chance)return child;
   const first=this.mutate(child);
   // Very old parents may pass on more than one altered locus; extra variation
@@ -1324,7 +1327,7 @@ export class Ecosystem{
   const affordable=clamp(Math.floor((Math.min(parent.energy,220)-55-largeParentCost)/7),1,18);
   const count=Math.min(desired,affordable,2500-this.eggs.length);
   if(count<1)return null;
-  const genomes=Array.from({length:count},()=>this.recombine(parent.g,partner.g,parent.age,partner.age));
+  const genomes=Array.from({length:count},()=>this.recombine(parent.g,partner.g,parent.age,partner.age,parent));
   const pregnancy={genomes,parents:[this.parentSnapshot(parent),this.parentSnapshot(partner)],parent:parent.id,otherParent:partner.id,lineage:this.rand()<.5?parent.lineage:partner.lineage,generation:Math.max(parent.generation,partner.generation)+1,remaining:25,total:25};
   pregnancy.nestGoal=this.chooseNest(parent);
   if((parent.g.nestChoice??0)>.5&&distance(parent,pregnancy.nestGoal)>20**2)
@@ -2862,7 +2865,7 @@ export class Ecosystem{
       this.tiles[i]=0;this.terrainLevels[i]=2;
      }
      this.grass[i]=Math.min(100,this.grass[i]+12);
-     this.soilWater[i]=Math.min(100,this.soilWater[i]+4);changed++;
+     changed++;
     }else if(z.kind==='autoIrrigator'){
      if(t===3||t===5)continue;
      this.soilWater[i]=Math.min(100,this.soilWater[i]+18);
