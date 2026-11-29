@@ -1,6 +1,7 @@
 // Game-mode progression is independent of Lab mode and browser storage.
 import {WORLD,appendageProgression} from './simulation.js';
 import {INTERVENTION_VISUALS} from './intervention-visuals.js';
+import {chooseChallengeSites} from './map-challenge.js';
 export const TERRAIN_SCULPT_COST=Object.freeze({0:3,1:5,2:2,3:4,4:6,5:7});
 export const INTERVENTIONS=Object.freeze({
  seed:{cost:5,label:'種まき：草・水草を発生させる（即効）'},
@@ -53,16 +54,39 @@ export const buyGameUpgrade=(meta,key)=>{
   upgrades:{...meta.upgrades,[key]:true}};
 };
 
+export const GAME_PHASES=Object.freeze([
+ {name:'定着',goal:'世代交代を成立させ、最初の季節を越える'},
+ {name:'開拓',goal:'新しい生息域に進出し、複数の種族を定着させる'},
+ {name:'競争と共存',goal:'複数の生存戦略を保ちながら四季を越す'},
+ {name:'未知の進化',goal:'希少種や長期生存・生態系の歴史を発見する'}
+]);
 export class GameSession{
  constructor(world){this.world=world;this.reset();}
- reset(){this.rewardClaimed=false;this.active=false;this.finished=false;this.points=0;this.earned=0;this.spent=0;this.milestones=new Set();this.maxGeneration=0;this.lastDiscoveries=0;this.lastMigrations=0;this.finalScore=0;this.reward=0;this.interventionHistory=[];this.pendingImpact=null;this.lastImpact=null;}
+ reset(){this.rewardClaimed=false;this.active=false;this.finished=false;this.points=0;this.earned=0;this.spent=0;this.milestones=new Set();this.maxGeneration=0;this.lastDiscoveries=0;this.lastMigrations=0;this.finalScore=0;this.reward=0;this.interventionHistory=[];this.pendingImpact=null;this.lastImpact=null;this.phase=0;this.exploration=false;this.founderCount=1;}
  start(x,y,options={}){
   if(this.active||this.finished||this.world.introducedCount>0)return false;
-  const result=this.world.introduce(x,y,1,options.founderGenome??null);
+  const count=Math.max(1,Math.min(3,Math.trunc(Number(options.founderCount)||1)));
+  const sites=options.founderSites?.length?options.founderSites:
+   count>1?chooseChallengeSites(this.world,count,{x,y}):[{x,y}];
+  const first=sites[0]??{x,y};
+  const result=this.world.introduce(first.x,first.y,1,options.founderGenome??null);
   if(result.types!==1||result.individuals<=0)return false;
+  const used=new Set(this.world.species.keys());
+  for(let i=1;i<count;i++){
+   const point=sites[i]??first;
+   let founder=null;
+   for(let attempt=0;attempt<40;attempt++){
+    const g=this.world.adaptFounderToTerrain(this.world.gene(),this.world.terrain(point.x,point.y));
+    if(!used.has(this.world.category(g))){founder=g;break;}
+   }
+   if(!founder)continue;
+   const other=this.world.introduce(point.x,point.y,1,founder);
+   if(other.individuals>0)used.add(this.world.category(founder));
+  }
+  this.founderCount=used.size;this.exploration=options.exploration===true;
   this.active=true;this.points=(this.world.wildernessMode?300:15)+(options.reserve===true?5:0);
   this.maxGeneration=0;this.lastDiscoveries=this.world.runScore.discoveries;this.lastMigrations=this.world.migrations;
-  this.world.log('info','ゲーム開始：介入ポイント'+this.points);
+  this.world.log('info','ゲーム開始：'+this.founderCount+'種移入／地図 '+(this.world.mapProfile??'balanced')+'／介入ポイント'+this.points);
   return true;
  }
  grant(key,amount,label){
@@ -93,6 +117,7 @@ export class GameSession{
    this.pendingImpact=null;
   }
   const w=this.world,score=w.runScore;
+  this.updatePhase();
   // Only after ecosystem has actually lived that long, not on free reset/idle.
   for(let n=300;n<=score.duration;n+=300)this.grant('survive:'+n,5,n+'ステップ生存');
   for(let n=1;n<=score.discoveries;n++)this.grant('discovery:'+n,20,'新種 '+n+'種');
@@ -148,6 +173,25 @@ export class GameSession{
    this.reward=Math.floor(this.finalScore/1000);
    w.log('info','ゲーム終了：'+this.finalScore+'点 / 恒久報酬 +'+this.reward);
   }
+ }
+ updatePhase(){
+  if(!this.active||this.finished)return this.phase;
+  const w=this.world;
+  const living=w.units.filter(u=>!u.dead);
+  const species=new Set(living.map(u=>u.category)).size;
+  const biomes=new Set(living.map(u=>w.terrain(u.x,u.y))).size;
+  const generation=Math.max(0,...living.map(u=>u.generation));
+  // Advancement is earned by ecological achievements rather than elapsed time alone.
+  if(this.phase===0&&generation>=2&&w.tick>=600){
+   this.phase=1;this.grant('phase:expansion',30,'新フェーズ：生息域の開拓');
+  }
+  if(this.phase===1&&w.tick>=1200&&species>=3&&biomes>=2){
+   this.phase=2;this.grant('phase:competition',60,'新フェーズ：競争と共存');
+  }
+  if(this.phase===2&&w.tick>=3600&&generation>=8&&w.species.size>=12){
+   this.phase=3;this.grant('phase:evolution',120,'新フェーズ：未知の進化');
+  }
+  return this.phase;
  }
  canIntervene(kind,x,y){
   if(!this.active||this.finished||!INTERVENTIONS[kind]||this.points<INTERVENTIONS[kind].cost)return false;
