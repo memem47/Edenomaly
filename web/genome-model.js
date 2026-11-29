@@ -28,13 +28,14 @@ export const STRATEGY_FIELDS=Object.freeze([
  {key:'biome',label:'主適応地形',min:0,max:3},
  {key:'thermal',label:'好適気温',min:0,max:1},
  {key:'social',label:'群れ志向',min:0,max:1},
- {key:'albino',label:'旧白化（互換用・外見には影響しない）',min:0,max:1},
  {key:'pigmentVariant',label:'希少体色（0通常・1白・2黒）',min:0,max:2}
 ]);
 export const DNA_LIMITS=Object.freeze({
  ...Object.fromEntries(CORE_KEYS.map(k=>[k,[1,10]])),
  ...Object.fromEntries(SKILLS.map(s=>[s.key,[0,1]])),
- ...Object.fromEntries(STRATEGY_FIELDS.map(s=>[s.key,[s.min,s.max]]))
+ ...Object.fromEntries(STRATEGY_FIELDS.map(s=>[s.key,[s.min,s.max]])),
+ // Old saved genomes may carry this locus. It no longer affects phenotype or UI.
+ albino:[0,1]
 });
 export const DNA_KEYS=Object.freeze(Object.keys(DNA_LIMITS));
 // Explicit Mendelian-style expression rules. Alleles are still both inherited;
