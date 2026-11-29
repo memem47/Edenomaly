@@ -3,8 +3,9 @@ import {mountFounderScreens} from './founder-screens.js?v=2026.11.29.2';
 import {mountDashboardTabs} from './dashboard-tabs.js?v=2026.11.28.4';
 import {abilityListHTML} from './ability-bars.js?v=2026.11.28.4';
 import {BASIC_STAT_GROUPS,basicStatScore} from './basic-stat-score.js';
-import {Ecosystem,WORLD,TERRAIN_NAMES,TERRAIN_COLORS,dietProfile,terrainFitness,TERRAIN_FERTILITY,TERRAIN_LEVEL_NAMES,vitality,morphology,adaptationColor,parentalMutationChance,eggPredationDrive,protectiveDrive,thermalFitness,lifeDrain,longevityUpkeep,genomeCode} from './simulation.js?v=2026.11.29.2';
-import {GameSession,parseMeta,settleMeta} from './game-mode.js?v=2026.11.29.2';
+import {Ecosystem,WORLD,TERRAIN_NAMES,TERRAIN_COLORS,dietProfile,terrainFitness,TERRAIN_FERTILITY,TERRAIN_LEVEL_NAMES,vitality,morphology,adaptationColor,parentalMutationChance,eggPredationDrive,protectiveDrive,thermalFitness,lifeDrain,longevityUpkeep,genomeCode} from './simulation.js?v=2026.11.30.1';
+import {GameSession,GAME_PHASES,parseMeta,settleMeta} from './game-mode.js?v=2026.11.30.1';
+import {CHALLENGE_PROFILES,MAP_PROFILE_LABELS,chooseChallengeSites,rankChallengeSpecies} from './map-challenge.js?v=2026.11.30.1';
 import {defaultGameStartSite,randomGameFounder,freshGameSeed} from './quick-start.js?v=2026.11.28.4';
 import {mountGameUI} from './game-ui.js?v=2026.11.28.4';
 import {placementAssessment,populationDiagnosis} from './survival-guidance.js?v=2026.11.28.4';
@@ -21,7 +22,7 @@ const $=id=>document.getElementById(id);
 const dashboard=mountDashboardTabs(document);
 // Release label is bundled with the running source; comparison uses a
 // separately published manifest from the repository's main branch.
-const BUILD_VERSION='2026.11.29.2';
+const BUILD_VERSION='2026.11.30.1';
 const VERSION_SOURCE='https://raw.githubusercontent.com/memem47/Edenomaly/main/web/version.json';
 $('buildVersion').textContent=BUILD_VERSION;
 async function checkLatestVersion(){
@@ -144,11 +145,24 @@ $('startGameDefault').onclick=()=>{
 };
 $('startGameWilderness').onclick=()=>{
  if(playMode!=='game'||session.active||session.finished||game.introducedCount>0)return;
- game.wildernessMode=true;game.reset();session.reset();knownSpecies.clear();
+ game.wildernessMode=true;game.mapProfile='balanced';game.reset();session.reset();knownSpecies.clear();
  const site=game.wildernessOrigin;
  const founder=randomGameFounder(game,{...site,terrain:0});
  $('gameStartDialog').close();
  introduceCustom(site.x,site.y,founder);
+};
+$('startGameExplore').onclick=()=>{
+ if(playMode!=='game'||session.active||session.finished||game.introducedCount>0)return;
+ const selection=$('exploreMap').value;
+ game.mapProfile=selection==='random'?CHALLENGE_PROFILES[Math.floor(game.rand()*CHALLENGE_PROFILES.length)]:selection;
+ game.wildernessMode=false;game.reset();session.reset();knownSpecies.clear();
+ const count=Math.max(1,Math.min(3,Number($('exploreFounders').value)||3));
+ const sites=chooseChallengeSites(game,count);
+ if(!sites.length)return;
+ const founder=randomGameFounder(game,sites[0]);
+ $('gameStartDialog').close();
+ introduceCustom(sites[0].x,sites[0].y,founder,{founderCount:count,
+  founderSites:sites,exploration:true});
 };
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const evolutionDialog=$('evolutionTreeDialog');
@@ -348,7 +362,17 @@ function update(){
  const score=game.runScore;
  $('playModeLab').classList.toggle('active',playMode==='lab');
  $('playModeGame').classList.toggle('active',playMode==='game');
- $('playModeStatus').textContent=playMode==='game'?(session.finished?'絶滅・プレイ終了':session.active?(game.wildernessMode?'🏜 荒野モード：生態系を開拓中':'観察・介入中'):'最初の生命を移入'):'自由な環境実験';
+ $('playModeStatus').textContent=playMode==='game'?(session.finished?'絶滅・プレイ終了':session.active?
+  (session.exploration?'🗺 適応種探索：'+session.founderCount+'種から競争中':
+   game.wildernessMode?'🏜 荒野モード：生態系を開拓中':'観察・介入中'):'最初の生命を移入'):'自由な環境実験';
+ $('challengeMapLabel').textContent=game.wildernessMode?'荒野開拓':MAP_PROFILE_LABELS[game.mapProfile]??'多様な大地';
+ const phase=GAME_PHASES[session.phase??0];
+ $('challengePhaseStatus').textContent='第'+(session.phase+1)+'段階：'+phase.name+'｜目標：'+phase.goal;
+ const rankings=rankChallengeSpecies(game,5);
+ $('challengeSpeciesRanking').textContent=rankings.length?
+  rankings.map((r,i)=>(i+1)+'位 '+r.name+'：繁栄度'+r.score+'／現存'+r.current+
+   '体・累計'+r.total+'体・世代継続'+r.generations).join('　｜　'):
+  '生命を移入すると、このマップで繁栄した種が表示されます。';
  $('interventionPoints').textContent=playMode==='game'?session.points.toLocaleString('ja-JP'):'—';
  $('rewardBank').textContent=meta.bank.toLocaleString('ja-JP');
  gameUI.update();
@@ -458,6 +482,7 @@ function reset(){
  // still use an explicit seed through Ecosystem(seed) in the headless CLI.
  game.initialSeed=freshGameSeed();
  game.wildernessMode=false;
+ game.mapProfile='balanced';
  game.reset();session.reset();gameUI.reset();screens.clear();knownSpecies.clear();rewardRecorded=false;
  updateDormancySpeedStatus();
  $('startGameConfirm').disabled=true;
@@ -572,9 +597,9 @@ canvas.addEventListener('wheel',e=>{
  changeZoom(view.zoom*(e.deltaY<0?ZOOM_STEP:1/ZOOM_STEP),p.x,p.y);
 },{passive:false});
 updateZoomUI();
-function introduceCustom(x,y,genome){
+function introduceCustom(x,y,genome,gameOptions={}){
  if(playMode==='game'){
-  if(!session.active&&!session.finished&&session.start(x,y,{...gameUI.startOptions(),founderGenome:genome})){
+  if(!session.active&&!session.finished&&session.start(x,y,{...gameUI.startOptions(),founderGenome:genome,...gameOptions})){
    for(const key of game.species.keys())knownSpecies.add(key);
    currentGameRunId=Date.now().toString(36)+'-'+game.initialSeed.toString(36);
    lastGameReport=null;lastGameExportOk=null;gameUI.start(x,y);
