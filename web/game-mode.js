@@ -16,12 +16,12 @@ export const INTERVENTIONS=Object.freeze({
  nursery:{cost:7,label:'繁殖保護区（260ステップ）'},
  oasis:{cost:6,label:'給水拠点（200ステップ）'},
  veteranCare:{cost:9,label:'長寿個体を支援（個体指定）'},
- reserveForest:{cost:40,label:'広域植生再生（半径約110px）'},
+ reserveForest:{cost:40,label:'緊急広域種まき（半径5マス・即効）'},
  sanctuary:{cost:50,label:'広域生命保護区（500ステップ）'},
  lakeMaker:{cost:75,label:'湖沼造成（既存水域と接続）'},
  worldShaper:{cost:1000,label:'大地改造（乾燥地・草地を広域湿地化）'},
  mutationPulse:{cost:2000,label:'突然変異の波（400ステップ）'},
- evolutionSanctuary:{cost:4000,label:'進化の聖域（600ステップ）'},
+ evolutionSanctuary:{cost:4000,label:'進化の聖域（600ステップ・局所変異率＋30%）'},
  autoSeeder:{cost:240,label:'自動種まき機（600ステップ）'},
  autoIrrigator:{cost:220,label:'自動給水機（600ステップ）'}
 });
@@ -183,7 +183,7 @@ export class GameSession{
     const xx=cx+dx,yy=cy+dy;
     if(xx<0||yy<0||xx>=WORLD.columns||yy>=WORLD.rows)continue;
     const i=yy*WORLD.columns+xx;
-    if([0,2,4].includes(w.tiles[i])&&w.grass[i]<78)return true;
+    if([0,2,4].includes(w.tiles[i])&&w.soilWater[i]>=16&&w.grass[i]<68)return true;
    }
    return false;
   }
@@ -234,7 +234,7 @@ export class GameSession{
   }else if(kind==='evolutionSanctuary'){
    w.supportZones??=[];
    w.supportZones.push({kind:'evolutionSanctuary',x,y,until:w.tick+600});
-   w.log('info','進化の聖域：600ステップの間、指定区域で卵・水分・繁殖環境を保護');
+   w.log('info','進化の聖域：600ステップ、範囲内交配の突然変異率＋30ポイント／卵・水分・感染保護');
   }else if(kind==='worldShaper'){
    const cx=Math.floor(x/WORLD.cell),cy=Math.floor(y/WORLD.cell);
    let changed=0;
@@ -259,15 +259,15 @@ export class GameSession{
     if(xx<0||yy<0||xx>=WORLD.columns||yy>=WORLD.rows)continue;
     const i=yy*WORLD.columns+xx,t=w.tiles[i];
     if(![0,2,4].includes(t))continue;
-    if(t===2&&w.soilWater[i]>=25)w.tiles[i]=0;
-    if(w.grass[i]<78){
-     w.grass[i]=Math.min(88,w.grass[i]+52);
-     w.soilWater[i]=Math.min(100,w.soilWater[i]+26);
-     w.soil[i]=Math.min(100,w.soil[i]+15);changed++;
+    if(w.soilWater[i]<16)continue;
+    if(w.grass[i]<68){
+     if(t===2){w.tiles[i]=0;w.terrainLevels[i]=1;}
+     w.grass[i]=Math.min(75,Math.max(8,w.grass[i])+42);
+     changed++;
     }
    }
    if(!changed)return false;
-   w.log('info','広域植生再生：'+changed+'マスの生産力を改善');
+   w.log('info','緊急広域種まき：'+changed+'マスの植生を即時回復（地力・水分は増加しない）');
   }else if(kind==='sanctuary'){
    w.supportZones??=[];
    w.supportZones.push({kind:'sanctuary',x,y,until:w.tick+500});
