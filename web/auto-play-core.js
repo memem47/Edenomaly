@@ -10,6 +10,7 @@ export const fields=['run','seed','map','founders','endReason','steps','populati
  'championName','championScore','championStamina','championDiet','championFitness','milestones','durationMs'];
 export const timelineFields=['run','seed','map','step','phase','population','adults','juveniles','eggs','livingSpecies','discoveredSpecies','maxGeneration','herbivores','omnivores','carnivores','grass','waterweed','food','water','meanEnergy','meanHpPercent','infected','births','deaths','deathStarvation','deathPredation','deathInfection','temperature','season','points','grassCells','pondCells'];
 export const actionFields=['run','seed','map','step','kind','cost','x','y','pointsBefore','pointsAfter'];
+export const achievementFields=['run','seed','map','step','phase','key','label','points'];
 const esc=x=>/[,\n"\r]/.test(String(x??''))?'"'+String(x??'').replaceAll('"','""')+'"':String(x??'');
 export const toCSV=(rows,columns)=>[columns.join(','),...rows.map(row=>columns.map(k=>esc(row[k])).join(','))].join('\n')+'\n';
 const countTiles=(w,kind)=>w.tiles.reduce((n,t)=>n+(t===kind?1:0),0);
@@ -119,7 +120,7 @@ export function runAutoTrial({seed=1001,steps=6000,interval=100,actionInterval=8
   championFitness:winner?.fitness??null,milestones:session.achievementHistory.length,
   durationMs:ms
  };
- return {summary,timeline,interventions,rankings:top,world:w,session};
+ return {summary,timeline,interventions,achievements:session.achievementHistory.map(entry=>({run,seed,map:selectedMap,...entry})),rankings:top,world:w,session};
 }
 export function analyzeAutoRuns(runs){
  const groups={};
