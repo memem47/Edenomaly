@@ -3,7 +3,7 @@ import {WORLD,appendageProgression} from './simulation.js';
 import {INTERVENTION_VISUALS} from './intervention-visuals.js';
 export const TERRAIN_SCULPT_COST=Object.freeze({0:3,1:5,2:2,3:4,4:6,5:7});
 export const INTERVENTIONS=Object.freeze({
- seed:{cost:5,label:'草・水草の種をまく'},
+ seed:{cost:5,label:'種まき：草・水草を発生させる（即効）'},
  terrain0:{cost:3,label:'草地をひらく（1マス）'},
  terrain1:{cost:5,label:'水路を掘る（1マス）'},
  terrain2:{cost:2,label:'乾燥地をつくる（1マス）'},
@@ -11,7 +11,7 @@ export const INTERVENTIONS=Object.freeze({
  terrain4:{cost:6,label:'湿地を整える（1マス）'},
  terrain5:{cost:7,label:'火山地へ整地（1マス）'},
  rain:{cost:8,label:'雨を降らせる'},
- fertilize:{cost:10,label:'土壌を肥やす'},
+ fertilize:{cost:10,label:'土壌改良：地力を高める（長期）'},
  clinic:{cost:9,label:'防疫・治療支援'},
  nursery:{cost:7,label:'繁殖保護区（260ステップ）'},
  oasis:{cost:6,label:'給水拠点（200ステップ）'},
@@ -25,6 +25,19 @@ export const INTERVENTIONS=Object.freeze({
  autoSeeder:{cost:240,label:'自動種まき機（600ステップ）'},
  autoIrrigator:{cost:220,label:'自動給水機（600ステップ）'}
 });
+// Shared footprint and target conditions prevent ineffective purchases.
+const areaCells=(w,x,y,r=2)=>{
+ const cx=Math.floor(x/WORLD.cell),cy=Math.floor(y/WORLD.cell),result=[];
+ for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+  if(dx*dx+dy*dy>r*r)continue;
+  const xx=cx+dx,yy=cy+dy;
+  if(xx>=0&&yy>=0&&xx<WORLD.columns&&yy<WORLD.rows)result.push(yy*WORLD.columns+xx);
+ }
+ return result;
+};
+const canPlant=(w,i)=>w.tiles[i]===1?w.waterweed[i]<80:
+ [0,2,4].includes(w.tiles[i])&&w.grass[i]<75&&w.soilWater[i]>=16;
+const canImproveSoil=(w,i)=>[0,2,4].includes(w.tiles[i])&&w.soil[i]<90;
 const integer=n=>Number.isFinite(Number(n))?Math.max(0,Math.floor(Number(n))):0;
 // Persistent unlocks are one-time purchases using the existing earned bank.
 // No passive automation, no purchases that charge the user real money.
@@ -195,8 +208,8 @@ export class GameSession{
   if(kind==='nursery')return w.units.some(u=>!u.dead&&(u.x-x)**2+(u.y-y)**2<=80**2)||w.eggs.some(e=>!e.dead&&(e.x-x)**2+(e.y-y)**2<=80**2);
   if(kind==='oasis')return w.tiles[w.cell(x,y)]!==3&&w.units.some(u=>!u.dead&&(u.x-x)**2+(u.y-y)**2<=80**2);
   if(kind==='clinic')return w.units.some(u=>!u.dead&&u.infection>0&&(u.x-x)**2+(u.y-y)**2<=65**2);
-  if(kind==='seed')return [0,1,2,3,4,5].includes(w.tiles[w.cell(x,y)]);
-  if(kind==='fertilize')return w.tiles[w.cell(x,y)]!==3;
+  if(kind==='seed')return areaCells(w,x,y).some(i=>canPlant(w,i));
+  if(kind==='fertilize')return areaCells(w,x,y).some(i=>canImproveSoil(w,i));
   return false;
  }
  intervene(kind,x,y){
@@ -282,35 +295,22 @@ export class GameSession{
    w._waterRegionTick=null;w._waterRegions=null;
    w.log('info','広域水域造成：'+changed+'マスを池へ接続（水草は自然繁殖待ち）');
   }else if(kind==='seed'){
-   // Seeds support grass, dry-land restoration and underwater weeds.
-   // Rocks cannot be converted to pasture by a cheap seed action.
-   const cx=Math.floor(x/20),cy=Math.floor(y/20);
-   let improved=0;
-   for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
-    if(dx*dx+dy*dy>4)continue;
-    const xx=cx+dx,yy=cy+dy;
-    if(xx<0||xx>=WORLD.columns||yy<0||yy>=WORLD.rows)continue;
-    const i=yy*WORLD.columns+xx;
-    // High mountain lichen can be reintroduced without changing rock into
-    // grass. Regrowth remains limited by rainfall and grazing pressure.
-    if(w.tiles[i]===3||w.tiles[i]===5){
-     const old=w.grass[i];
-     w.grass[i]=Math.min(23,Math.max(4,old)+8);
-     if(w.grass[i]>old)improved++;
-     continue;
-    }
+   // Establish biomass immediately, but never add nutrients or moisture.
+   // Dry land needs existing soil moisture; bare rock stays bare.
+   let planted=0;
+   for(const i of areaCells(w,x,y)){
+    if(!canPlant(w,i))continue;
     if(w.tiles[i]===1){
-     const old=w.waterweed[i];
-     w.waterweed[i]=Math.min(100,Math.max(10,old)+25);
-     if(w.waterweed[i]>old)improved++;
+     const next=Math.min(80,Math.max(6,w.waterweed[i])+22);
+     if(next>w.waterweed[i]){w.waterweed[i]=next;planted++;}
     }else{
-     const old=w.grass[i];
-     if(w.tiles[i]===2)w.tiles[i]=0;
-     w.grass[i]=Math.min(100,Math.max(10,old)+30);
-     if(w.grass[i]>old)improved++;
+     if(w.tiles[i]===2){w.tiles[i]=0;w.terrainLevels[i]=1;}
+     const next=Math.min(75,Math.max(4,w.grass[i])+22);
+     if(next>w.grass[i]){w.grass[i]=next;planted++;}
     }
    }
-   if(improved===0)return false;
+   if(!planted)return false;
+   w.log('info','種まき：'+planted+'マスに植物を導入（地力・水分は変化なし）');
   }else if(kind==='rain'){
    // Local intervention cannot permanently alter global growth/stress sliders.
    w.weather='rain';w.weatherStrength=.8;w.weatherUntil=Math.max(w.weatherUntil,w.tick+120);
@@ -324,6 +324,7 @@ export class GameSession{
    }
   }else if(kind==='fertilize'){
    if(!w.fertilize(x,y,2))return false;
+   w.log('info','土壌改良：周囲の地力を上昇（草・水草は直接増えない）');
   }else if(kind==='nursery'){
    w.supportZones??=[];
    w.supportZones.push({kind,x,y,until:w.tick+260});
