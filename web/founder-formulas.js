@@ -1,5 +1,5 @@
 // Founder-only reference for the canonical inherited model.
-// Six core stats + sixteen binary skills + seven strategies = 29 inherited loci.
+// Core stats, binary skills, normal rare-color trait and legacy compatibility loci.
 // The old 37 ecology and morphology properties are derived, never inherited.
 import {CORE_KEYS,SKILLS,STRATEGY_FIELDS,DNA_KEYS,INHERITANCE_RULES} from './genome-model.js';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -7,7 +7,7 @@ export const GENOME_DERIVATION_FORMULAS=Object.freeze([
  ['diet','食性','diet = strategy.diet'],
  ['aquatic','水生','aquatic = strategy.aquatic'],
  ['repro','繁殖方式','repro = strategy.repro'],
- ['albino','白化','albino = strategy.albino'],
+ ['pigmentVariant','希少体色','pigmentVariant = strategy.pigmentVariant（0通常 / 1白 / 2黒）'],
  ['idealTemp','好適温度','−5 + 45×thermal'],
  ['tempTolerance','温度耐性','3 + 15×staminaN'],
  ['wet','水辺適応','clamp(0.22 + (biome=水辺 ? 0.70 : 0))'],
