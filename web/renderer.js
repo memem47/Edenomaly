@@ -23,7 +23,8 @@ export function slimeEyeAngles(g){
 }
 export function slimeEyeColor(g){
  const c=adaptationColor(g);
- if(g.albino===1)return 'hsl(335,52%,38%)';
+ if(g.pigmentVariant===1||g.dna?.pigmentVariant===1)return 'hsl(220,27%,32%)';
+  if(g.pigmentVariant===2||g.dna?.pigmentVariant===2)return 'hsl(48,70%,86%)';
  // Eye pigment is a dark complementary shade of the adaptation-derived body.
  return `hsl(${(c.hue+125+(g.eyes??0)*8)%360},${Math.max(45,c.saturation-12)}%,${Math.max(18,c.lightness*.45)}%)`;
 }
@@ -76,13 +77,14 @@ export function organismVisualState(u){
 // Interpolate along the shortest hue arc toward the muted corpse brown.
 export const livingBodyColor=(g,fade,edge=false)=>{
  const pigment=adaptationColor(g);
- const sat=g.albino===1?4:Math.min(100,Math.max(28,pigment.saturation+8));
- const light=g.albino===1?91:Math.min(85,Math.max(38,pigment.lightness+6));
+ const rare=g.pigmentVariant??g.dna?.pigmentVariant??0;
+ const sat=rare?pigment.saturation:Math.min(100,Math.max(28,pigment.saturation+8));
+ const light=rare?pigment.lightness:Math.min(85,Math.max(38,pigment.lightness+6));
  const t=Math.max(0,Math.min(1,fade));
  if(t>=1)return edge?'#655f56':'#9e9788';
- const hue=g.albino===1?0:pigment.hue;
- const sourceSat=edge?(g.albino===1?15:Math.max(30,sat-8)):sat;
- const sourceLight=edge?(g.albino===1?64:Math.max(19,light-29)):light;
+ const hue=pigment.hue;
+ const sourceSat=edge?(rare?Math.max(3,sat-2):Math.max(30,sat-8)):sat;
+ const sourceLight=edge?(rare===2?Math.max(5,light-6):rare===1?Math.max(63,light-22):Math.max(19,light-29)):light;
  const delta=((40-hue+540)%360)-180;
  return `hsl(${(hue+delta*t+360)%360},${sourceSat*(1-t)+11*t}%,${sourceLight*(1-t)+(edge?36:58)*t}%)`;
 };
