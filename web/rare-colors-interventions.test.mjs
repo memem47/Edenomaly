@@ -47,7 +47,7 @@ test('evolution sanctuary has localized heritable variation bonus',()=>{
  const w=new Ecosystem(20261129);
  w.supportZones.push({kind:'evolutionSanctuary',x:200,y:220,until:800});
  // Same random sequence: local variation should never have a lower chance.
- const [a,b]=[w.gene(),w.gene()];
+ const a=w.gene(),b=a;
  let local=0,remote=0;
  for(let i=0;i<200;i++){
   w.rng=3333+i;
