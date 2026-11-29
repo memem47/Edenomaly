@@ -5,7 +5,7 @@ export const FOUNDER_TRAITS=Object.freeze([
  ['基本ステータス',CORE_KEYS.map((key,i)=>[key,['ちから','すばやさ','たいりょく','かしこさ','てきおう','はんしょく'][i],1,10,1])],
  ['スキル保有',SKILLS.map(s=>[s.key,s.label,0,1,1])],
  ['生存戦略',STRATEGY_FIELDS.map(s=>[s.key,s.label,s.min,s.max,
-  ['aquatic','repro','biome','albino'].includes(s.key)?1:.05])]
+  ['aquatic','repro','biome','pigmentVariant'].includes(s.key)?1:.05])]
 ]);
 export const FOUNDER_FIELDS=FOUNDER_TRAITS.flatMap(([,fields])=>fields);
 export const FOUNDER_LEVEL_MIN=1,FOUNDER_LEVEL_MAX=10;
@@ -25,6 +25,7 @@ export function formatTrait(key,value){
  if(key==='aquatic')return value===1?'水生':'陸生';
  if(key==='repro')return ['雌雄異体','雌雄同体','単為生殖'][Math.round(value)]??String(value);
  if(key==='biome')return ['草地','水辺','乾燥地','岩場'][Math.round(value)]??String(value);
+ if(key==='pigmentVariant')return ['通常色','ホワイト（希少）','ブラック（超希少）'][Math.round(value)]??'通常色';
  if(key.startsWith('skill'))return value?'保有':'なし';
  return Number.isInteger(value)?String(value):Number(value).toFixed(2);
 }
@@ -32,7 +33,7 @@ export function founderLevelMeaning(key,level){
  const value=founderValueAtLevel(key,level);
  if(key==='diet')return value>=.7?'肉食':value>=.3?'雑食':'草食';
  if(key==='thermal')return '好適 '+Math.round(-5+value*45)+'℃';
- if(key==='albino')return value===1?'白化':'通常';
+ if(key==='pigmentVariant')return formatTrait(key,value);
  if(['aquatic','repro','biome'].includes(key)||key.startsWith('skill'))return formatTrait(key,value);
  return level<=3?'低い':level>=8?'高い':'中程度';
 }
