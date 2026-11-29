@@ -34,9 +34,11 @@ export function chooseChallengeSites(world,count=3,first=null){
  return sites;
 }
 export function rankChallengeSpecies(world,limit=6){
+ const biomeCounts=new Uint16Array(6);
+ for(const t of world.tiles)biomeCounts[t]++;
  return [...world.species.entries()].map(([category,sp])=>{
   const genome=sp.genome;
-  const fitness=world.tiles.reduce((sum,t)=>sum+terrainFitness(genome,t).fitness,0)/world.tiles.length;
+  const fitness=biomeCounts.reduce((sum,count,t)=>sum+count*terrainFitness(genome,t).fitness,0)/world.tiles.length;
   const generational=sp.maxGeneration-(sp.firstGeneration??0);
   // Score is observed success, not a guarantee of a global optimum.
   const score=Math.round((sp.peakCurrent??0)*3+generational*12+
