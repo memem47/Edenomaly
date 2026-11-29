@@ -28,7 +28,8 @@ export const STRATEGY_FIELDS=Object.freeze([
  {key:'biome',label:'主適応地形',min:0,max:3},
  {key:'thermal',label:'好適気温',min:0,max:1},
  {key:'social',label:'群れ志向',min:0,max:1},
- {key:'albino',label:'白化',min:0,max:1}
+ {key:'albino',label:'旧白化（互換用・外見には影響しない）',min:0,max:1},
+ {key:'pigmentVariant',label:'希少体色（0通常・1白・2黒）',min:0,max:2}
 ]);
 export const DNA_LIMITS=Object.freeze({
  ...Object.fromEntries(CORE_KEYS.map(k=>[k,[1,10]])),
@@ -48,6 +49,7 @@ export const INHERITANCE_RULES=Object.freeze(Object.fromEntries(
   CORE_KEYS.includes(key)?'additive':
   key.startsWith('skill')?(RECESSIVE_SKILLS.includes(key)?'recessive':'dominant'):
   key==='albino'?'recessive':
+  key==='pigmentVariant'?'ordered-dominant':
   key==='aquatic'?'dominant':
   key==='repro'?'ordered-dominant':
   ['biome'].includes(key)?'intermediate':'additive'
@@ -66,7 +68,7 @@ export function expressAllelePair(key,pair){
  else if(rule==='ordered-dominant')value=Math.max(a,b);
  else value=(a+b)/2;
  if(CORE_KEYS.includes(key)||key.startsWith('skill')||
-  ['aquatic','repro','biome','albino'].includes(key))value=Math.round(value);
+  ['aquatic','repro','biome','albino','pigmentVariant'].includes(key))value=Math.round(value);
  return clamp(value,lo,hi);
 }
 
@@ -78,9 +80,9 @@ export function normalizeDNA(source={}){
   const [lo,hi]=DNA_LIMITS[key];
   const raw=Number(source[key]);
   const d=CORE_KEYS.includes(key)?5:SKILLS.some(s=>s.key===key)?0:
-   ({diet:.2,aquatic:0,repro:0,biome:0,thermal:.56,social:.5,albino:0}[key]??lo);
+   ({diet:.2,aquatic:0,repro:0,biome:0,thermal:.56,social:.5,albino:0,pigmentVariant:0}[key]??lo);
   const n=step(Number.isFinite(raw)?raw:d,lo,hi);
-  dna[key]=CORE_KEYS.includes(key)||SKILLS.some(s=>s.key===key)||['aquatic','repro','biome','albino'].includes(key)?Math.round(n):n;
+  dna[key]=CORE_KEYS.includes(key)||SKILLS.some(s=>s.key===key)||['aquatic','repro','biome','albino','pigmentVariant'].includes(key)?Math.round(n):n;
  }
  return dna;
 }
@@ -107,7 +109,8 @@ export function legacyToDNA(g={}){
   diet:n('diet',.2),aquatic:Math.round(n('aquatic',0)),repro:Math.round(n('repro',0)),
   biome:n('aquatic',0)>=1?1:n('dry')>.72?2:n('rock')>.72?3:0,
   thermal:clamp((n('idealTemp',22)+5)/45),
-  social:n('sociability'),albino:Math.round(n('albino',0))
+  social:n('sociability'),albino:Math.round(n('albino',0)),
+  pigmentVariant:Math.round(n('pigmentVariant',n('albino',0)))
  };
  return normalizeDNA(dna);
 }
@@ -132,6 +135,7 @@ export function expressDNA(source){
  const g={
   ...source,...dna,dna,genomeModel:2,functionalBody:true,bodyOverrides:[],
   diet:dna.diet,aquatic:dna.aquatic,repro:dna.repro,albino:dna.albino,
+  pigmentVariant:dna.pigmentVariant,
   wet,dry,rock,idealTemp:-5+45*dna.thermal,
   tempTolerance:3+15*stamina,hibernate:s('skillHibernate')?clamp(.28+.72*adaptation):0,
   resist:clamp(.09+.87*stamina),frugality:clamp(.12+.82*stamina),
