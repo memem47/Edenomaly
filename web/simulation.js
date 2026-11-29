@@ -803,6 +803,13 @@ export const eggTraits=g=>({
  eggEnergy:11+g.shell*9,
  guardingCost:g.guard*.16,
 });
+export const MAP_PROFILES=Object.freeze({
+ balanced:{label:'多様な大地',rainfall:25,baseTemperature:22,stress:15},
+ arid:{label:'乾燥高原',rainfall:12,baseTemperature:29,stress:22},
+ wetland:{label:'湿潤低地',rainfall:58,baseTemperature:24,stress:14},
+ rocky:{label:'岩山地帯',rainfall:22,baseTemperature:18,stress:19},
+ cold:{label:'寒冷森林',rainfall:30,baseTemperature:10,stress:17}
+});
 export class Ecosystem{
  constructor(seed=971253){this.initialSeed=seed;this.reset();}
  rand(){let x=this.rng;x^=x<<13;x^=x>>>17;x^=x<<5;this.rng=x;return(x>>>0)/4294967296;}
@@ -1871,6 +1878,7 @@ export class Ecosystem{
   this.rng=this.initialSeed||971253;this.units=[];this.eggs=[];this.food=[];this.corpses=[];this.species=new Map();this.speciesSamples=new Map();this.logs=[];this.effects=[];this.history=[];this.discoveries=[];this.interventionVisuals=[];this.automationZones=[];this.tick=0;this.mutationPulseUntil=0;this.nextId=1;this.recycled=0;this.introducedCount=0;this.runStartTick=null;this.runEndedTick=null;this.founderSpeciesCount=0;this.ecosystemBalance=0;this.deathCauses={};this.deathRecords=[];this.infectionCases=0;this.infectionRecoveries=0;this.infectionIntroductions=0;this.supportZones=[];this.courtshipFailures={};this.courtshipStarts=0;this.mateApproachStarts=0;this.mateApproachStalled=0;this.matings=0;this.migrations=0;this.terrainCrossings=0;this.courtships=[];this.eggTrails=[];this.recycledByTerrain=[0,0,0,0,0,0];this.growth=70;this.waterweedGrowth=140;this.stress=15;this.rainfall=25;this.weather='sunny';this.weatherUntil=240;this.weatherStrength=0;this.baseTemperature=22;this.temperature=22;this.temperatureHistory=[];this.climateEnabled=true;this.seasonLength=600;
   this._waterRegionTick=null;this._waterRegions=null;
   this.setupTerrain();
+  this.applyMapProfile();
   if(this.wildernessMode){
    // Almost-barren world: just three seeded grass cells and three connected pond cells.
    this.tiles.fill(2);this.terrainLevels.fill(3);
@@ -1914,6 +1922,31 @@ export class Ecosystem{
    }
   }
   this.log('info',this.wildernessMode?'荒野モード：草地3マスと水域3マスから生態系を育ててください':'生命は未移入。種類数を選んでフィールドへ生命を移入してください');this.snapshot();
+ }
+ // Map identity is persistent across resets. Terrain and climate bias
+ // provide competing niches without locking any specific species outcome.
+ applyMapProfile(){
+  const profile=MAP_PROFILES[this.mapProfile]??MAP_PROFILES.balanced;
+  this.mapProfile=Object.hasOwn(MAP_PROFILES,this.mapProfile)?this.mapProfile:'balanced';
+  this.rainfall=profile.rainfall;this.baseTemperature=profile.baseTemperature;
+  this.temperature=profile.baseTemperature;this.stress=profile.stress;
+  if(this.mapProfile==='balanced'||this.wildernessMode)return;
+  for(let i=0;i<this.tiles.length;i++){
+   const t=this.tiles[i],r=this.rand();
+   let next=t;
+   if(this.mapProfile==='arid'){
+    if(t===0&&r<.72||t===4&&r<.7||t===1&&r<.28)next=2;
+    else if(t===0&&r>.92)next=3;
+   }else if(this.mapProfile==='wetland'){
+    if(t===2&&r<.70||t===0&&r<.31)next=4;
+    else if(t===3&&r<.34)next=0;
+   }else if(this.mapProfile==='rocky'){
+    if(t===0&&r<.57||t===2&&r<.42||t===4&&r<.50)next=3;
+   }else if(this.mapProfile==='cold'){
+    if(t===2&&r<.50||t===4&&r<.28)next=0;
+   }
+   if(next!==t){this.tiles[i]=next;this.terrainLevels[i]=3;}
+  }
  }
  snapshot(){this.history.push({population:this.units.length,eggs:this.eggs.length,food:this.grass.reduce((a,b)=>a+b,0)+this.waterweed.reduce((a,b)=>a+b,0),corpses:this.corpses.length,temperature:this.temperature});if(this.history.length>180)this.history.shift();}
  seasonIndex(){return Math.floor((this.tick%(this.seasonLength*4))/this.seasonLength);}
@@ -2081,8 +2114,9 @@ export class Ecosystem{
      // A completely bare world contains no propagules.
      // Fertilized patches spread faster, but never create plants without seeds.
      const fertile=clamp(this.soil[i]/55,0,1.5);
+     const wildernessRate=this.wildernessMode?(this.soilWater[i]>=45&&this.soil[i]>=25?.025:0):1;
      const seedSeason=plantSeason==='winter'?.015:plantSeason==='spring'?1.65:plantSeason==='autumn'?.60:1;
-     if(neighbors.some(j=>j>=0&&this.grass[j]>18)&&this.rand()<(.08+.20*fertile)*this.growth/70*seedSeason){
+     if(neighbors.some(j=>j>=0&&this.grass[j]>18)&&this.rand()<(.08+.20*fertile)*this.growth/70*seedSeason*wildernessRate){
       next[i]=4;this.tiles[i]=0;
      }
     }
@@ -2106,12 +2140,12 @@ export class Ecosystem{
   // Windborne seeds occasionally arrive on bare soil even without nearby grass.
   // Rain makes germination more likely, while dry/rocky soil is less welcoming.
   if(this.tick%12===0&&this.growth>0){
-   const attempts=6;
+   const attempts=this.wildernessMode?1:6;
    for(let n=0;n<attempts;n++){
     const id=Math.floor(this.rand()*this.tiles.length);
-    if(this.tiles[id]!==2||this.grass[id]>0)continue;
+    if(this.tiles[id]!==2||this.grass[id]>0||this.wildernessMode&&(this.soilWater[id]<55||this.soil[id]<25))continue;
     const humidity=this.weather==='rain'?1.8:1;
-    if(this.rand()<(.10+this.soil[id]*.005)*humidity*this.growth/70*(plantSeason==='winter'?.01:plantSeason==='spring'?1.8:plantSeason==='autumn'?.65:1)){
+    if(this.rand()<(.10+this.soil[id]*.005)*humidity*this.growth/70*(this.wildernessMode?.01:1)*(plantSeason==='winter'?.01:plantSeason==='spring'?1.8:plantSeason==='autumn'?.65:1)){
      this.tiles[id]=0;this.grass[id]=5+this.rand()*5;
      this.seedRainCount++;
     }
