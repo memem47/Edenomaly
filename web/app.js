@@ -4,7 +4,7 @@ import {mountDashboardTabs} from './dashboard-tabs.js?v=2026.11.28.4';
 import {abilityListHTML} from './ability-bars.js?v=2026.11.28.4';
 import {BASIC_STAT_GROUPS,basicStatScore} from './basic-stat-score.js';
 import {Ecosystem,WORLD,TERRAIN_NAMES,TERRAIN_COLORS,dietProfile,terrainFitness,TERRAIN_FERTILITY,TERRAIN_LEVEL_NAMES,vitality,morphology,adaptationColor,parentalMutationChance,eggPredationDrive,protectiveDrive,thermalFitness,lifeDrain,longevityUpkeep,genomeCode} from './simulation.js?v=2026.11.30.1';
-import {GameSession,GAME_PHASES,parseMeta,settleMeta} from './game-mode.js?v=2026.11.30.1';
+import {GameSession,GAME_PHASES,CHALLENGE_UNLOCK_PHASES,parseMeta,settleMeta} from './game-mode.js?v=2026.11.30.1';
 import {CHALLENGE_PROFILES,MAP_PROFILE_LABELS,chooseChallengeSites,rankChallengeSpecies} from './map-challenge.js?v=2026.11.30.1';
 import {defaultGameStartSite,randomGameFounder,freshGameSeed} from './quick-start.js?v=2026.11.28.4';
 import {mountGameUI} from './game-ui.js?v=2026.11.28.4';
@@ -425,7 +425,8 @@ function update(){
    game.wildernessMode?'🏜 荒野モード：生態系を開拓中':'観察・介入中'):'最初の生命を移入'):'自由な環境実験';
  $('challengeMapLabel').textContent=game.wildernessMode?'荒野開拓':MAP_PROFILE_LABELS[game.mapProfile]??'多様な大地';
  const phase=GAME_PHASES[session.phase??0];
- $('challengePhaseStatus').textContent='第'+(session.phase+1)+'段階：'+phase.name+'｜目標：'+phase.goal;
+ $('challengePhaseStatus').textContent='第'+(session.phase+1)+'段階：'+phase.name+'｜目標：'+phase.goal+
+  (session.exploration?'（進行で高額介入が段階解放）':'');
  const rankings=rankChallengeSpecies(game,5);
  $('challengeSpeciesRanking').textContent=rankings.length?
   rankings.map((r,i)=>(i+1)+'位 '+r.name+'：繁栄度'+r.score+'／現存'+r.current+
@@ -452,6 +453,11 @@ function update(){
  for(const button of document.querySelectorAll('[data-mode]')){
   const kind=button.dataset.mode;
   button.disabled=playMode==='game'&&(session.finished||!['spawn','inspect','food','fertilize','clinic','nursery','oasis','veteranCare','reserveForest','sanctuary','lakeMaker','worldShaper','mutationPulse','evolutionSanctuary','autoSeeder','autoIrrigator','0','1','2','3','4','5'].includes(kind)||(/^[0-5]$/.test(kind)&&(!session.active||session.points<({0:3,1:5,2:2,3:4,4:6,5:7}[kind])))||(kind==='spawn'&&session.active)||(kind==='food'&&(!session.active||session.points<5))||(kind==='fertilize'&&(!session.active||session.points<10))||(kind==='clinic'&&(!session.active||session.points<9))||(kind==='nursery'&&(!session.active||session.points<7))||(kind==='oasis'&&(!session.active||session.points<6))||(kind==='veteranCare'&&(!session.active||session.points<9))||(kind==='reserveForest'&&(!session.active||session.points<40))||(kind==='sanctuary'&&(!session.active||session.points<50))||(kind==='lakeMaker'&&(!session.active||session.points<75))||(kind==='worldShaper'&&(!session.active||session.points<1000))||(kind==='mutationPulse'&&(!session.active||session.points<2000))||(kind==='evolutionSanctuary'&&(!session.active||session.points<4000))||(kind==='autoSeeder'&&(!session.active||session.points<240))||(kind==='autoIrrigator'&&(!session.active||session.points<220)));
+  const requiredPhase=CHALLENGE_UNLOCK_PHASES[kind]??0;
+  const phaseLocked=playMode==='game'&&session.exploration&&session.phase<requiredPhase;
+  if(phaseLocked)button.disabled=true;
+  button.dataset.baseTitle??=button.title;
+  button.title=button.dataset.baseTitle+(phaseLocked?'｜第'+(requiredPhase+1)+'段階で解放':'');
   if(kind==='food')button.textContent=playMode==='game'?'🌱 種まき・即効（5pt）':'草を補充';
   if(kind==='fertilize')button.textContent=playMode==='game'?'🌿 土壌改良・長期（10pt）':'🌱 土壌改良';
   if(kind==='nursery')button.textContent=playMode==='game'?'🪺 繁殖保護区（7pt）':'🪺 繁殖保護区（ゲーム専用）';
