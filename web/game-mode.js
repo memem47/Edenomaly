@@ -111,9 +111,9 @@ export class GameSession{
   if(bestStage>=4)this.grant('rare:completeForm',3000,'究極：しっぽ・足・手・羽を揃えた種族');
   // Rare-color discoveries reward preserving an unusual inherited lineage.
   // Once per game; old albinism flags alone never count as a white species.
-  if([...w.species.values()].some(sp=>(sp.genome?.pigmentVariant??sp.genome?.dna?.pigmentVariant)===1))
+  if([...w.species.values()].some(sp=>sp.first>(w.runStartTick??0)&&(sp.genome?.pigmentVariant??sp.genome?.dna?.pigmentVariant)===1))
    this.grant('rare:whitePigment',250,'希少体色：白い種族を発見');
-  if([...w.species.values()].some(sp=>(sp.genome?.pigmentVariant??sp.genome?.dna?.pigmentVariant)===2))
+  if([...w.species.values()].some(sp=>sp.first>(w.runStartTick??0)&&(sp.genome?.pigmentVariant??sp.genome?.dna?.pigmentVariant)===2))
    this.grant('rare:blackPigment',1500,'超希少体色：黒い種族を発見');
   // True one-time rarity bonuses. Repeated observation or replanting cannot
   // farm points; rewards require naturally observed milestones.
