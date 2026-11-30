@@ -2647,7 +2647,10 @@ export class Ecosystem{
    const actionSpeed=flight||(!flight&&prey&&!prey.dead&&effectiveMeatAffinity(u)>.14)?1:0;
    const agility=clamp(((g.dna?.agility??5)-1)/9,0,1);
    const sprint=g.dna?.skillSprint===1&&actionSpeed&&u.energy>52?1:0;
-   const speed=m.speed*body.vigor*thermal.activity*(u.stage==='juvenile'?.8:1)*terrainMove
+   // Hatchlings have limited energy to reach the first meal. Accelerate
+   // directed *foraging only* without increasing combat or escape speed.
+   const juvenileForagePace=u.stage==='juvenile'&&u.energy<95&&target===nearest&&nearest&&!flight?1.55:1;
+   const speed=m.speed*body.vigor*thermal.activity*(u.stage==='juvenile'?.9:1)*juvenileForagePace*terrainMove
     *(aquatic&&underwater?1+.23*clamp(g.tailLength??0,0,1):
       1-.09*clamp(g.tailLength??0,0,1))
      *(flight?1.24:courtingMate&&distance(u,courtingMate)<22**2?.20:1)
