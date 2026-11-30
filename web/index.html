@@ -10,7 +10,7 @@
   <label>最大ステップ／試行 <input id="autoSteps" type="number" min="50" max="200000" step="100" value="3000" style="width:92px"></label>
   <label>マップ <select id="autoMap"><option value="random">ランダム</option><option value="balanced">多様な大地</option><option value="arid">乾燥高原</option><option value="wetland">湿潤低地</option><option value="rocky">岩山地帯</option><option value="cold">寒冷森林</option><option value="wilderness">荒野</option></select></label>
   <label>初期種 <select id="autoFounders"><option value="random">1～3種をランダム</option><option value="1">1種</option><option value="2">2種</option><option value="3">3種</option></select></label>
-  <label>介入 <select id="autoPolicy"><option value="random">ランダム介入</option><option value="none">介入なし（比較用）</option></select></label>
+  <label>介入 <select id="autoPolicy"><option value="random">ランダム介入</option><option value="adaptive">適応型AI（状況判断）</option><option value="none">介入なし（比較用）</option></select></label>
  </div>
  <div class="buttons"><button id="startAutoTest" type="button">▶ 自動試行を開始</button><button id="stopAutoTest" type="button" disabled>■ 中断</button><button id="downloadAutoTest" type="button" disabled>📦 CSV・分析ZIPを保存</button></div>
  <p class="muted" id="autoTestStatus" aria-live="polite">未実行。長時間・大量試行はNode.js版「npm run auto-play」を推奨します。ブラウザ版はタブを開いたまま実行してください。</p>
