@@ -1801,17 +1801,36 @@ export class Ecosystem{
   }
   return best;
  }
- nearestGrass(x,y,radius,g){
-  let best=null,score=radius*radius;
+ nearestGrass(x,y,radius,g,urgent=false){
+  let best=null,score=Infinity;
   const cx=Math.floor(x/CELL),cy=Math.floor(y/CELL),reach=Math.ceil(radius/CELL)+1;
+  const linePassable=(tx,ty)=>{
+   // Emergency foragers should not choose food through an untraversable
+   // water/rock barrier. Other behaviors still use normal steering.
+   const length=Math.hypot(tx-x,ty-y),segments=Math.ceil(length/8);
+   for(let step=1;step<segments;step++){
+    const ratio=step/segments;
+    if(!terrainFitness(g,this.terrain(x+(tx-x)*ratio,y+(ty-y)*ratio)).passable)return false;
+   }
+   return true;
+  };
   for(let yy=Math.max(0,cy-reach);yy<=Math.min(NY-1,cy+reach);yy++)
    for(let xx=Math.max(0,cx-reach);xx<=Math.min(NX-1,cx+reach);xx++){
-    const id=yy*NX+xx;if((this.tiles[id]!==0&&this.tiles[id]!==2&&this.tiles[id]!==3&&this.tiles[id]!==4&&this.tiles[id]!==5)||this.grass[id]<=.2)continue;
+    const id=yy*NX+xx;
+    if((this.tiles[id]!==0&&this.tiles[id]!==2&&this.tiles[id]!==3&&this.tiles[id]!==4&&this.tiles[id]!==5)||
+       this.grass[id]<=.2)continue;
     if(!terrainFitness(g,this.tiles[id]).passable)continue;
     const a=clamp(x,xx*CELL+2,(xx+1)*CELL-2);
     const b=clamp(y,yy*CELL+2,(yy+1)*CELL-2);
     const d=(a-x)**2+(b-y)**2;
-    if(d<score){score=d;best={x:a,y:b};}
+    if(d>=radius*radius)continue;
+    // Urgent feeders prefer meaningful portions over adjacent crumbs.
+    // Priority remains distance-based and does not create any food.
+    const nutrition=urgent?Math.min(620,2250/(this.grass[id]+3)):0;
+    const candidate=d+nutrition;
+    if(candidate>=score)continue;
+    if(urgent&&!linePassable(a,b))continue;
+    score=candidate;best={x:a,y:b};
    }
   return best;
  }
@@ -2369,7 +2388,7 @@ export class Ecosystem{
     // Search farther only while hungry; no new food is generated.
     const forageRadius=u.energy<80?Math.min(165,Math.max(65,sight*1.9)):sight;
     nearest=aquatic&&!onLand?waterFood||this.nearestWaterweed(u.x,u.y,forageRadius):
-     this.nearestGrass(u.x,u.y,forageRadius,g);
+     this.nearestGrass(u.x,u.y,forageRadius,g,u.energy<95);
     if(nearest)df=distance(u,nearest);
     if(u.energy<80&&!nearest)u.forageFailure++;
    }
