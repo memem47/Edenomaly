@@ -1877,6 +1877,7 @@ export class Ecosystem{
  reset(){
   this.rng=this.initialSeed||971253;this.units=[];this.eggs=[];this.food=[];this.corpses=[];this.species=new Map();this.speciesSamples=new Map();this.logs=[];this.effects=[];this.history=[];this.discoveries=[];this.interventionVisuals=[];this.automationZones=[];this.tick=0;this.mutationPulseUntil=0;this.nextId=1;this.recycled=0;this.introducedCount=0;this.runStartTick=null;this.runEndedTick=null;this.founderSpeciesCount=0;this.ecosystemBalance=0;this.deathCauses={};this.deathRecords=[];this.infectionCases=0;this.infectionRecoveries=0;this.infectionIntroductions=0;this.supportZones=[];this.courtshipFailures={};this.courtshipStarts=0;this.mateApproachStarts=0;this.mateApproachStalled=0;this.matings=0;this.migrations=0;this.terrainCrossings=0;this.courtships=[];this.eggTrails=[];this.recycledByTerrain=[0,0,0,0,0,0];this.growth=70;this.waterweedGrowth=140;this.stress=15;this.rainfall=25;this.weather='sunny';this.weatherUntil=240;this.weatherStrength=0;this.baseTemperature=22;this.temperature=22;this.temperatureHistory=[];this.climateEnabled=true;this.seasonLength=600;
   this._waterRegionTick=null;this._waterRegions=null;
+  this.eggOnlySteps=0;this.longestEggOnlySteps=0;this.eggRescueProgress=0;
   this.setupTerrain();
   this.applyMapProfile();
   if(this.wildernessMode){
@@ -2071,6 +2072,8 @@ export class Ecosystem{
  step(){
   stepCache={diet:new WeakMap(),morph:new WeakMap(),axes:new WeakMap()};
   this.tick++;
+  this.eggOnlySteps=this.units.length===0&&this.eggs.length>0?this.eggOnlySteps+1:0;
+  this.longestEggOnlySteps=Math.max(this.longestEggOnlySteps,this.eggOnlySteps);
   this.runAutomationZones();
   this.updateWeather();
   this.updateExcavations();
@@ -2253,20 +2256,28 @@ export class Ecosystem{
    const eggRest=(eggClimate.excess>2||eggClimate.comfort<.72)&&
     ((egg.g.hibernate??0)>.52||(egg.g.shell??0)>.58);
    egg.dormant=eggRest;
+   // If all adults disappeared, a viable egg bank remains the last chance to
+   // recolonize. During merely cool (not lethal) seasons, allow it to progress
+   // gradually rather than remaining effectively frozen for thousands of steps.
+   // The penalty to stored yolk is retained; hot/cold lethal conditions do
+   // not hatch a generation of instantly doomed hatchlings.
+   const viableEggBank=this.eggOnlySteps>=180&&eggClimate.excess<3.5&&eggClimate.comfort>=.40;
+   const incubationFloor=viableEggBank?.18:0;
    // Dormancy pauses hatching rather than making embryo development effectively zero.
    // At .008, many eggs required thousands of steps even after seasons changed.\n   // Keep winter progress slow enough to preserve seasonal overwintering.
-   egg.age+=eggRest?.04:eggClimate.excess>0?.32:clamp(.72+eggClimate.comfort*.28,.72,1);
+   egg.age+=eggRest?Math.max(.04,incubationFloor):eggClimate.excess>0?.32:clamp(.72+eggClimate.comfort*.28,.72,1);
    egg.heatExposure=(egg.heatExposure??0)+eggClimate.excess*(eggRest?.0003:.016);
    if(eggRest)egg.energy-=.0025+eggClimate.excess*.00035;
    if(egg.energy<=0){egg.dead=true;this.log('death','卵 #'+egg.id+' が休眠中に栄養を使い切った',egg);continue;}
    if(egg.heatExposure>22){egg.dead=true;this.log('death','卵 #'+egg.id+' が極端な気温で死亡',egg);continue;}
 
-   if(!egg.dead&&!eggRest&&egg.age>=egg.hatchAt&&this.units.length<2000){
+   if(!egg.dead&&(!eggRest||viableEggBank&&eggClimate.excess<=1&&eggClimate.comfort>=.65)&&
+      egg.age>=egg.hatchAt&&this.units.length<2000){
     egg.dead=true;
     const hatchSite=egg.g.aquatic!==1&&this.terrain(egg.x,egg.y)===1?
       this.shoreEggSite(egg.x,egg.y,egg.g):{x:egg.x,y:egg.y};
      const child=this.spawn(hatchSite.x,hatchSite.y,egg.g,{id:egg.parent,otherParent:egg.otherParent,generation:egg.generation-1,lineage:egg.lineage,parents:egg.parents});
-    if(child){child.energy=egg.energy+52;child.stage='juvenile';this.log('hatch','卵 #'+egg.id+' から #'+child.id+' が孵化（初期栄養 '+child.energy.toFixed(1)+'）',egg);}
+    if(child){this.eggRescueProgress+=(this.eggOnlySteps>=180?1:0);child.energy=egg.energy+52;child.stage='juvenile';this.log('hatch','卵 #'+egg.id+' から #'+child.id+' が孵化（初期栄養 '+child.energy.toFixed(1)+'）',egg);}
    }
   }
   this.eggs=this.eggs.filter(e=>!e.dead);
