@@ -1,5 +1,5 @@
 import {drawInterventionVisuals} from './intervention-visuals.js';
-import {WORLD,TERRAIN_COLORS,dietProfile,vitality,adaptationColor,lifeStageScale,bodySizeMultiplier} from './simulation.js?v=2026.11.29.2';
+import {WORLD,TERRAIN_COLORS,dietProfile,vitality,adaptationColor,lifeStageScale,bodySizeMultiplier} from './simulation.js?v=2026.12.01.1';
 import {drawEnhancedTerrain} from './terrain-visuals.js?v=2026.11.28.4';
 import {drawJellyBody} from './jelly-visuals.js?v=2026.11.21.3';
 import {drawOrnamentsBehind,drawOrnamentsFront,drawAbilityDetails} from './slime-ornaments.js?v=2026.11.29.2';
