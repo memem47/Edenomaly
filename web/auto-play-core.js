@@ -5,11 +5,12 @@ import {chooseChallengeSites,rankChallengeSpecies} from './map-challenge.js';
 import {randomGameFounder} from './quick-start.js';
 import {observeEcology} from './ecology-log.js';
 export const COLORS=['balanced','arid','wetland','rocky','cold','wilderness'];
-export const POLICIES=['random','none'];
+export const POLICIES=['random','adaptive','none'];
 export const fields=['run','seed','map','founders','endReason','steps','population','eggs','peak','knownSpecies','livingSpecies','generation','phase','pointsEarned','pointsSpent','actions','births','deaths','starvation','dehydration','predation','infection','grassCellsStart','grassCellsEnd','pondCellsStart','pondCellsEnd','seedRainCount','cultivationEvents','excavationEvents','rainPondEvents',
- 'championName','championScore','championStamina','championDiet','championFitness','milestones','durationMs'];
+ 'championName','championScore','championStamina','championDiet','championFitness','milestones',
+ 'juvenileStarvation','adultStarvation','starvedNearFood','eggOnlyMax','eggBankRecoveries','durationMs'];
 export const timelineFields=['run','seed','map','step','phase','population','adults','juveniles','eggs','livingSpecies','discoveredSpecies','maxGeneration','herbivores','omnivores','carnivores','grass','waterweed','food','water','meanEnergy','meanHpPercent','infected','births','deaths','deathStarvation','deathPredation','deathInfection','temperature','season','points','grassCells','pondCells'];
-export const actionFields=['run','seed','map','step','kind','cost','x','y','pointsBefore','pointsAfter'];
+export const actionFields=['run','seed','map','step','kind','cost','x','y','reason','pointsBefore','pointsAfter'];
 export const achievementFields=['run','seed','map','step','phase','key','label','points'];
 const esc=x=>/[,\n"\r]/.test(String(x??''))?'"'+String(x??'').replaceAll('"','""')+'"':String(x??'');
 export const toCSV=(rows,columns)=>[columns.join(','),...rows.map(row=>columns.map(k=>esc(row[k])).join(','))].join('\n')+'\n';
@@ -46,6 +47,57 @@ function tryRandomIntervention(w,session,rng,run,map){
   if(!session.intervene(kind,x,y))continue;
   return {run,seed:w.initialSeed,map,step:w.tick,kind,cost:INTERVENTIONS[kind].cost,
    x:+x.toFixed(1),y:+y.toFixed(1),pointsBefore,pointsAfter:session.points};
+ }
+ return null;
+}
+// No omniscience: observations are restricted to current population, local
+// vegetation, soil moisture and infection. Candidate actions are charged by
+// the same GameSession.intervene rules as manual play.
+export function tryAdaptiveIntervention(w,session,rng,run,map){
+ const living=w.units.filter(u=>!u.dead);
+ if(!living.length)return null;
+ const candidates=living.map(u=>{
+  const i=w.cell(u.x,u.y),tile=w.tiles[i];
+  return {u,i,tile,plant:tile===1?w.waterweed[i]:w.grass[i],
+   moisture:w.soilWater[i],soil:w.soil[i]};
+ });
+ const starving=candidates.filter(c=>c.u.energy<100);
+ const weakest=(starving.length?starving:candidates)
+  .sort((a,b)=>a.u.energy-b.u.energy)[0];
+ const infected=candidates.filter(c=>c.u.infection>15);
+ const dry=candidates.filter(c=>c.moisture<25||c.u.hydration<48);
+ const steps=[];
+ if(infected.length>=2){
+  steps.push({kind:'clinic',site:infected[0],reason:'infection_cluster'});
+ }
+ if(dry.length>living.length*.35){
+  steps.push({kind:'rain',site:weakest,reason:'dry_habitat'});
+  steps.push({kind:'oasis',site:dry[0],reason:'low_hydration'});
+ }
+ if(starving.length>0){
+  steps.push({kind:'seed',site:weakest,reason:'low_energy'});
+  if(weakest.moisture<16)steps.unshift({kind:'rain',site:weakest,reason:'dry_before_planting'});
+  if(weakest.soil<32&&weakest.moisture>=16)
+   steps.push({kind:'fertilize',site:weakest,reason:'depleted_soil'});
+ }
+ if(w.eggs.length>=5&&living.length<20)
+  steps.push({kind:'nursery',site:weakest,reason:'egg_survival'});
+ if(w.wildernessMode&&w.tick>350&&living.length>=4)
+  steps.push({kind:'autoSeeder',site:weakest,reason:'wilderness_expansion'});
+ if(session.points>=240&&w.tick>450)
+  steps.push({kind:'autoSeeder',site:weakest,reason:'sustained_food_supply'});
+ // Deterministic jitter prevents targeting the exact same location every time
+ // while keeping repeated seeds reproducible.
+ for(const step of steps){
+  const {kind,site,reason}=step;
+  const x=clamp(site.u.x+(rng()-.5)*18,1,1199),
+   y=clamp(site.u.y+(rng()-.5)*18,1,699);
+  if(!session.canIntervene(kind,x,y))continue;
+  const pointsBefore=session.points;
+  if(!session.intervene(kind,x,y))continue;
+  return {run,seed:w.initialSeed,map,step:w.tick,kind,reason,
+   cost:INTERVENTIONS[kind].cost,x:+x.toFixed(1),y:+y.toFixed(1),
+   pointsBefore,pointsAfter:session.points};
  }
  return null;
 }
@@ -88,8 +140,9 @@ export function runAutoTrial({seed=1001,steps=6000,interval=100,actionInterval=8
   w.step();
   peak=Math.max(peak,w.units.length);
   if(step%20===0)session.observe();
-  if(policy==='random'&&step%actionInterval===0&&session.active&&!session.finished){
-   const action=tryRandomIntervention(w,session,rng,run,selectedMap);
+  if(policy!=='none'&&step%actionInterval===0&&session.active&&!session.finished){
+   const action=policy==='adaptive'?tryAdaptiveIntervention(w,session,rng,run,selectedMap):
+    tryRandomIntervention(w,session,rng,run,selectedMap);
    if(action)interventions.push(action);
   }
   const ended=w.units.length===0&&w.eggs.length===0;
@@ -102,6 +155,7 @@ export function runAutoTrial({seed=1001,steps=6000,interval=100,actionInterval=8
  const winner=top[0]??null;
  const ms=Math.round(performance.now()-started);
  const deaths=w.deathCauses;
+ const starvingDeaths=(w.deathRecords??[]).filter(d=>d.cause==='飢餓・栄養不足'||d.cause==='飢餓');
  const summary={
   run,seed,map:selectedMap,founders:session.founderCount,endReason,steps:w.tick,
   population:w.units.length,eggs:w.eggs.length,peak,knownSpecies:w.species.size,
@@ -118,6 +172,10 @@ export function runAutoTrial({seed=1001,steps=6000,interval=100,actionInterval=8
   championName:winner?.name??'',championScore:winner?.score??0,
   championStamina:winner?.stamina??null,championDiet:winner?.diet??null,
   championFitness:winner?.fitness??null,milestones:session.achievementHistory.length,
+  juvenileStarvation:starvingDeaths.filter(d=>d.stage==='juvenile').length,
+  adultStarvation:starvingDeaths.filter(d=>d.stage==='adult').length,
+  starvedNearFood:starvingDeaths.filter(d=>d.nearbyEdibleFood>=20).length,
+  eggOnlyMax:w.longestEggOnlySteps??0,eggBankRecoveries:w.eggRescueProgress??0,
   durationMs:ms
  };
  return {summary,timeline,interventions,achievements:session.achievementHistory.map(entry=>({run,seed,map:selectedMap,...entry})),rankings:top,world:w,session};
@@ -151,6 +209,12 @@ export function analyzeAutoRuns(runs){
  const green=runs.filter(r=>r.map==='wilderness'&&r.grassCellsEnd-r.grassCellsStart>300&&r.steps>=2400);
  if(green.length)issues.push({code:'wilderness_greening',count:green.length,
   action:'Investigate natural seed spread versus deliberate planting and creature cultivation'});
+ const eggStall=runs.filter(r=>r.eggOnlyMax>=600);
+ if(eggStall.length)issues.push({code:'egg_only_stagnation',count:eggStall.length,
+  action:'Inspect hatch readiness, suitable egg temperatures and incubation rate'});
+ const juvenile=runs.filter(r=>r.starvation>=10&&r.juvenileStarvation/r.starvation>.65);
+ if(juvenile.length)issues.push({code:'juvenile_starvation',count:juvenile.length,
+  action:'Review actual feeding successes, accessible food and juvenile survival'});
  const starve=runs.filter(r=>r.deaths>10&&r.starvation/r.deaths>.60);
  if(starve.length)issues.push({code:'starvation_dominates',count:starve.length,
   action:'Check seasonal food shortage, plant growth and foraging access'});
