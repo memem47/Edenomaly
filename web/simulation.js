@@ -1923,6 +1923,31 @@ export class Ecosystem{
   }
   this.log('info',this.wildernessMode?'荒野モード：草地3マスと水域3マスから生態系を育ててください':'生命は未移入。種類数を選んでフィールドへ生命を移入してください');this.snapshot();
  }
+ // In a multi-lineage wilderness challenge, distribute a few *small* oases.
+ // Three founder species cannot forage on three grass cells without instant
+ // overcrowding. A one-species wilderness still begins with exactly 3+3.
+ prepareWildernessFounders(count=1){
+  if(!this.wildernessMode||count<=1)return [{...this.wildernessOrigin,terrain:0}];
+  const origin=this.wildernessOrigin,sites=[{...origin,terrain:0}];
+  const offsets=[[3,0],[-3,0]];
+  for(let i=1;i<Math.min(3,count);i++){
+   const xx=Math.floor(origin.x/CELL)+offsets[i-1][0];
+   const yy=Math.floor(origin.y/CELL)+offsets[i-1][1];
+   const at=(x,y)=>y*NX+x;
+   for(const [dx,dy] of [[0,0],[-1,0],[0,1]]){
+    const id=at(xx+dx,yy+dy);
+    this.tiles[id]=0;this.terrainLevels[id]=3;
+    this.grass[id]=95;this.soil[id]=90;this.soilWater[id]=82;
+   }
+   const pond=at(xx+1,yy);
+   this.tiles[pond]=1;this.terrainLevels[pond]=2;
+   this.waterbed[pond]=1;this.water[pond]=95;this.waterweed[pond]=72;
+   this.grass[pond]=0;this.soilWater[pond]=95;
+   sites.push({x:(xx+.5)*CELL,y:(yy+.5)*CELL,terrain:0});
+  }
+  this.log('info','複数種の荒野探索：'+count+'種分の小さな水場・餌場を配置');
+  return sites;
+ }
  // Map identity is persistent across resets. Terrain and climate bias
  // provide competing niches without locking any specific species outcome.
  applyMapProfile(){
