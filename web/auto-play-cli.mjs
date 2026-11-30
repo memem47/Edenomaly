@@ -34,7 +34,7 @@ export async function main(args=process.argv.slice(2)){
  if(options.help){
   console.log('Edenomaly unattended auto-play. Example:');
   console.log('npm run auto-play -- --runs 100 --steps 12000 --seed 1001 --interval 100 --action-interval 80 --map random --founders random --policy random --out results/auto-play');
-  console.log('--map random|balanced|arid|wetland|rocky|cold|wilderness; --policy random|none; --founders 1|2|3|random');
+  console.log('--map random|balanced|arid|wetland|rocky|cold|wilderness; --policy random|adaptive|none; --founders 1|2|3|random');
   console.log('Each run stops on true extinction or step limit (not automatically game over). Writes per-run timeline/intervention/species CSV, summary CSV/JSON, map rankings and diagnostics.');
   return [];
  }
