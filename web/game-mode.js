@@ -70,7 +70,9 @@ export class GameSession{
  start(x,y,options={}){
   if(this.active||this.finished||this.world.introducedCount>0)return false;
   const count=Math.max(1,Math.min(3,Math.trunc(Number(options.founderCount)||1)));
-  const sites=options.founderSites?.length?options.founderSites:
+  const sites=this.world.wildernessMode&&count>1?
+   this.world.prepareWildernessFounders(count):
+   options.founderSites?.length?options.founderSites:
    count>1?chooseChallengeSites(this.world,count,{x,y}):[{x,y}];
   const first=sites[0]??{x,y};
   const result=this.world.introduce(first.x,first.y,1,options.founderGenome??null);
