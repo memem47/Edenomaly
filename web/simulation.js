@@ -2544,7 +2544,12 @@ export class Ecosystem{
    if(targetEgg&&ed<Math.min(df,pd)*1.15)target=targetEgg;
    if(defenderTarget&&!u.courtPartner)target=defenderTarget;
     if(rival&&!mate&&!defenderTarget&&!flight)target=rival;
-   if(u.refugeTarget&&!flight&&!u.courtPartner&&!mate&&(u.energy>=85||u.refugeTarget.climate&&u.energy>=55))target=u.refugeTarget;
+   if(u.refugeTarget&&!flight&&!u.courtPartner&&!mate&&(u.energy>=100||u.refugeTarget.climate&&u.energy>=70))target=u.refugeTarget;
+   // Starving juveniles cannot afford to abandon edible plants for
+   // optional migration, rivalries or social attraction.
+   if(u.stage==='juvenile'&&u.energy<95&&nearest&&!flight&&!counterAttack){
+    target=nearest;u.refugeTarget=null;u.socialTarget=null;
+   }
    // Social attraction is gentle: no swarm into a dense pile, and never
    // override escape, courtship, urgent hunger, or migration.
    if(!flight&&!mate&&!u.courtPartner&&!u.pregnancy&&!u.refugeTarget&&
@@ -2704,6 +2709,36 @@ export class Ecosystem{
      // Plant calories fund metabolism, growth and slow HP recovery.
      if((this.tick+u.id)%9===0)this.addVisualEffect('graze',u,{fromX:nearest.x,fromY:nearest.y});
      this.log('meal','#'+u.id+' が草を食べた',u);}
+   }
+   // A hatchling is small enough to nibble edible biomass at its current
+   // position or a touching neighboring tile. This consumes real vegetation
+   // and cannot conjure food or bypass impassable water.
+   if(u.stage==='juvenile'&&!flight&&u.energy<110&&diet.plant>.1&&u.juvenileFood<=0){
+    const here=this.cell(u.x,u.y),cx=here%NX,cy=Math.floor(here/NX);
+    let best=-1,score=0;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+     const xx=cx+dx,yy=cy+dy;
+     if(xx<0||yy<0||xx>=NX||yy>=NY)continue;
+     const id=yy*NX+xx,tile=this.tiles[id];
+     if(tile===1?!aquatic||!underwater:!terrainFitness(g,tile).passable)continue;
+     const px=Math.max(xx*CELL+2,Math.min((xx+1)*CELL-2,u.x));
+     const py=Math.max(yy*CELL+2,Math.min((yy+1)*CELL-2,u.y));
+     if((px-u.x)**2+(py-u.y)**2>Math.max(7,m.biteReach+5)**2)continue;
+     const biomass=tile===1?this.waterweed[id]:this.grass[id];
+     if(biomass>score){score=biomass;best=id;}
+    }
+    if(best>=0&&score>.2){
+     const tile=this.tiles[best],px=(best%NX+.5)*CELL,py=(Math.floor(best/NX)+.5)*CELL;
+     const amount=Math.min(1.2,Math.max(.25,m.foodGain*.48),score);
+     const eaten=tile===1?this.consumeWaterweed(px,py,amount):this.consumeGrass(px,py,amount);
+     if(eaten>0){
+      const yieldFactor=tile===1?7.5:tile===0?10.5:tile===3?8.5:4.8;
+      const calories=eaten*yieldFactor*effectivePlantAffinity(u)*home.fitness;
+      u.energy+=calories;u.juvenileFood+=calories;u.forageSuccess++;
+      u.recentFood=(u.recentFood??0)+eaten*4;
+      u.seedBank=Math.min(100,(u.seedBank??0)+eaten*.20);
+     }
+    }
    }
    this.cultivate(u);
    this.createWaterhole(u);
