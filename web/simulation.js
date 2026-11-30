@@ -1930,7 +1930,7 @@ export class Ecosystem{
  prepareWildernessFounders(count=1){
   if(!this.wildernessMode||count<=1)return [{...this.wildernessOrigin,terrain:0}];
   const origin=this.wildernessOrigin,sites=[{...origin,terrain:0}];
-  const offsets=[[3,0],[-3,0]];
+  const offsets=[[4,0],[-4,0]];
   for(let i=1;i<Math.min(3,count);i++){
    const xx=Math.floor(origin.x/CELL)+offsets[i-1][0];
    const yy=Math.floor(origin.y/CELL)+offsets[i-1][1];
