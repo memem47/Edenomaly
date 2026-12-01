@@ -12,6 +12,7 @@ export const INTERVENTIONS=Object.freeze({
  terrain4:{cost:6,label:'湿地を整える（1マス）'},
  terrain5:{cost:7,label:'火山地へ整地（1マス）'},
  rain:{cost:8,label:'雨を降らせる'},
+ moistureRetention:{cost:7,label:'保水整備：乾燥地の土壌を湿らせ300ステップ保水'},
  fertilize:{cost:10,label:'土壌改良：地力を高める（長期）'},
  clinic:{cost:9,label:'防疫・治療支援'},
  nursery:{cost:7,label:'繁殖保護区（260ステップ）'},
@@ -54,6 +55,8 @@ export const buyGameUpgrade=(meta,key)=>{
   upgrades:{...meta.upgrades,[key]:true}};
 };
 
+// Creative-only operations never use game intervention points.
+export const CREATIVE_ONLY_INTERVENTIONS=Object.freeze(['terrain0','terrain1','terrain2','terrain3','terrain4','terrain5','lakeMaker','worldShaper']);
 export const GAME_PHASES=Object.freeze([
  {name:'定着',goal:'世代交代を成立させ、最初の季節を越える'},
  {name:'開拓',goal:'新しい生息域に進出し、複数の種族を定着させる'},
@@ -204,6 +207,7 @@ export class GameSession{
   return this.phase;
  }
  canIntervene(kind,x,y){
+  if(CREATIVE_ONLY_INTERVENTIONS.includes(kind))return false;
   if(!this.active||this.finished||!INTERVENTIONS[kind]||this.points<INTERVENTIONS[kind].cost)return false;
   if(this.exploration&&this.phase<(CHALLENGE_UNLOCK_PHASES[kind]??0))return false;
   const w=this.world;
@@ -269,6 +273,7 @@ export class GameSession{
   if(kind==='nursery')return w.units.some(u=>!u.dead&&(u.x-x)**2+(u.y-y)**2<=80**2)||w.eggs.some(e=>!e.dead&&(e.x-x)**2+(e.y-y)**2<=80**2);
   if(kind==='oasis')return w.tiles[w.cell(x,y)]!==3&&w.units.some(u=>!u.dead&&(u.x-x)**2+(u.y-y)**2<=80**2);
   if(kind==='clinic')return w.units.some(u=>!u.dead&&u.infection>0&&(u.x-x)**2+(u.y-y)**2<=65**2);
+  if(kind==='moistureRetention')return areaCells(w,x,y).some(i=>[0,2,4].includes(w.tiles[i])&&w.soilWater[i]<85);
   if(kind==='seed')return areaCells(w,x,y).some(i=>canPlant(w,i));
   if(kind==='fertilize')return areaCells(w,x,y).some(i=>canImproveSoil(w,i));
   return false;
@@ -355,6 +360,16 @@ export class GameSession{
    if(!changed)return false;
    w._waterRegionTick=null;w._waterRegions=null;
    w.log('info','広域水域造成：'+changed+'マスを池へ接続（水草は自然繁殖待ち）');
+  }else if(kind==='moistureRetention'){
+   let improved=0;
+   for(const i of areaCells(w,x,y)){
+    if(![0,2,4].includes(w.tiles[i])||w.soilWater[i]>=85)continue;
+    w.soilWater[i]=Math.min(100,Math.max(38,w.soilWater[i]+30));improved++;
+   }
+   if(!improved)return false;
+   w.moistureRetentionZones??=[];
+   w.moistureRetentionZones.push({x,y,until:w.tick+300});
+   w.log('info','保水整備：'+improved+'マスの土壌水分を確保し300ステップ乾燥を抑制（地形と植物は変化なし）');
   }else if(kind==='seed'){
    // Establish biomass immediately, but never add nutrients or moisture.
    // Dry land needs existing soil moisture; bare rock stays bare.
