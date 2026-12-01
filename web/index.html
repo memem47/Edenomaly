@@ -86,7 +86,7 @@
 </script><script type="module">
   // A static module tag can fail before any app code runs. An explicit
   // import promise exposes the actual missing export / module / syntax error.
-  import('./app.js?v=2026.12.01.3').catch(error=>{
+  import('./app.js?v=2026.12.02.1').catch(error=>{
     const box=document.getElementById('startupError');
     if(!box)return;
     const message=String(error?.stack||error?.message||error);
