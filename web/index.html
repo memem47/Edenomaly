@@ -80,7 +80,21 @@
   window.addEventListener('DOMContentLoaded',function(){
     setTimeout(function(){
       if(document.getElementById('buildVersion')?.textContent==='読み込み中')display('アプリの初期化が完了していません。ファイルの読み込み、構文、importのエラーを確認してください');
-    },2500);
+    },10000);
   });
 })();
-</script><script type="module" src="app.js?v=2026.12.01.1"></script></body></html>
+</script><script type="module">
+  // A static module tag can fail before any app code runs. An explicit
+  // import promise exposes the actual missing export / module / syntax error.
+  import('./app.js?v=2026.12.01.2').catch(error=>{
+    const box=document.getElementById('startupError');
+    if(!box)return;
+    const message=String(error?.stack||error?.message||error);
+    box.style.display='block';
+    box.style.whiteSpace='pre-wrap';
+    box.style.userSelect='text';
+    box.textContent='⚠ Edenomalyの起動に失敗しました。\n'+message+
+      '\n\nこの文章をコピーしてChatGPTへ貼り付けてください。';
+    console.error('[Edenomaly] module bootstrap failed:',error);
+  });
+</script></body></html>
