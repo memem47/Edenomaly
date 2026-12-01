@@ -7,7 +7,7 @@ export const DERIVED_GROUPS=Object.freeze([
  {name:'生態・環境',keys:['diet','aquatic','idealTemp','tempTolerance','wet','dry','rock','hibernate','resist','frugality','waterGardening']},
  {name:'繁殖・子育て',keys:['repro','brood','shell','guard','nesting','nestChoice','parentFeeding','yolkReserve','juvenileCannibalism']},
  {name:'行動・感覚',keys:['dispersal','sociability','caution','predatorSense','retaliation','deception']},
- {name:'体型・模様',keys:['r','elongation','eyes','mouths','jaw','tailLength','hornLength','antennaLength','pattern','albino','longevity']}
+ {name:'体型・模様',keys:['r','elongation','eyes','mouths','jaw','tailLength','hornLength','antennaLength','pattern','pigmentVariant','longevity']}
 ]);
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rows=new Map(GENOME_DERIVATION_FORMULAS.map(([key,label,formula])=>[key,{key,label,formula}]));
@@ -20,8 +20,8 @@ export function formatDerivedValue(key,value){
  if(!Number.isFinite(value))return '—';
  if(key==='idealTemp'||key==='tempTolerance')return value.toFixed(1)+'℃';
  if(['r','elongation','jaw','longevity'].includes(key))return value.toFixed(2);
- if(['eyes','mouths','brood','aquatic','repro','albino'].includes(key))
-  return ['aquatic','repro','albino'].includes(key)?formatTrait(key,value):
+ if(['eyes','mouths','brood','aquatic','repro','pigmentVariant'].includes(key))
+  return ['aquatic','repro','pigmentVariant'].includes(key)?formatTrait(key,value):
    Math.round(value).toString()+(key==='brood'?'個':key==='eyes'||key==='mouths'?'個':'');
  return (value*100).toFixed(0)+'%';
 }
