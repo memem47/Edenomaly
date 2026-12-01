@@ -23,10 +23,10 @@ const pick=(items,rng)=>items[Math.floor(rng()*items.length)];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const actions=Object.freeze([
  'seed','seed','seed','fertilize','fertilize','rain','rain',
- 'terrain0','terrain0','terrain1','terrain4','terrain2',
+ 'moistureRetention','moistureRetention',
  'nursery','oasis','clinic','veteranCare','reserveForest',
- 'autoSeeder','autoIrrigator','lakeMaker','sanctuary',
- 'mutationPulse','evolutionSanctuary','worldShaper'
+ 'autoSeeder','autoIrrigator','sanctuary',
+ 'mutationPulse','evolutionSanctuary'
 ]);
 function tryRandomIntervention(w,session,rng,run,map){
  const viable=actions.filter(k=>session.points>=INTERVENTIONS[k].cost);
@@ -35,7 +35,7 @@ function tryRandomIntervention(w,session,rng,run,map){
   const kind=pick(viable,rng);
   let x,y;
   if(w.units.length&&rng()<.84){
-   const u=pick(w.units,rng),rad=kind==='terrain1'||kind==='lakeMaker'?50:100;
+   const u=pick(w.units,rng),rad=100;
    x=clamp(u.x+(rng()-.5)*rad,1,1199);
    y=clamp(u.y+(rng()-.5)*rad,1,699);
   }else{
@@ -71,12 +71,13 @@ export function tryAdaptiveIntervention(w,session,rng,run,map){
   steps.push({kind:'clinic',site:infected[0],reason:'infection_cluster'});
  }
  if(dry.length>living.length*.35){
+  steps.push({kind:'moistureRetention',site:dry[0],reason:'dry_soil_retention'});
   steps.push({kind:'rain',site:weakest,reason:'dry_habitat'});
   steps.push({kind:'oasis',site:dry[0],reason:'low_hydration'});
  }
  if(starving.length>0){
   steps.push({kind:'seed',site:weakest,reason:'low_energy'});
-  if(weakest.moisture<16)steps.unshift({kind:'rain',site:weakest,reason:'dry_before_planting'});
+  if(weakest.moisture<16)steps.unshift({kind:'moistureRetention',site:weakest,reason:'prepare_dry_soil_for_seeds'});
   if(weakest.soil<32&&weakest.moisture>=16)
    steps.push({kind:'fertilize',site:weakest,reason:'depleted_soil'});
  }
