@@ -5,6 +5,7 @@ export const INTERVENTION_VISUALS=Object.freeze({
  terrain2:{color:'#e9c476',radius:20},terrain3:{color:'#c4b3d9',radius:20},
  terrain4:{color:'#96e1b0',radius:20},terrain5:{color:'#ff9b75',radius:20},
  seed:{color:'#a6f56f',radius:45},fertilize:{color:'#e6d17d',radius:45},
+ moistureRetention:{color:'#6abde8',radius:40,duration:300},
  rain:{color:'#7bd9ff',radius:100,global:true,duration:120},
  clinic:{color:'#8aeee9',radius:65,duration:110},
  nursery:{color:'#ffb7df',radius:55,duration:260},
