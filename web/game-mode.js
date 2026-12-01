@@ -1,6 +1,6 @@
 // Game-mode progression is independent of Lab mode and browser storage.
-import {WORLD,appendageProgression} from './simulation.js';
-import {INTERVENTION_VISUALS} from './intervention-visuals.js';
+import {WORLD,appendageProgression} from './simulation.js?v=2026.12.03.1';
+import {INTERVENTION_VISUALS} from './intervention-visuals.js?v=2026.12.03.1';
 import {chooseChallengeSites} from './map-challenge.js';
 export const TERRAIN_SCULPT_COST=Object.freeze({0:3,1:5,2:2,3:4,4:6,5:7});
 export const INTERVENTIONS=Object.freeze({
