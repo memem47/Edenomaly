@@ -4,7 +4,7 @@ import {mountDashboardTabs} from './dashboard-tabs.js?v=2026.11.28.4';
 import {abilityListHTML} from './ability-bars.js?v=2026.11.28.4';
 import {BASIC_STAT_GROUPS,basicStatScore} from './basic-stat-score.js';
 import {Ecosystem,WORLD,TERRAIN_NAMES,TERRAIN_COLORS,dietProfile,terrainFitness,TERRAIN_FERTILITY,TERRAIN_LEVEL_NAMES,vitality,morphology,adaptationColor,parentalMutationChance,eggPredationDrive,protectiveDrive,thermalFitness,lifeDrain,longevityUpkeep,genomeCode} from './simulation.js?v=2026.12.01.1';
-import {GameSession,GAME_PHASES,CHALLENGE_UNLOCK_PHASES,parseMeta,settleMeta} from './game-mode.js?v=2026.12.01.1';
+import {GameSession,GAME_PHASES,CHALLENGE_UNLOCK_PHASES,INTERVENTIONS,parseMeta,settleMeta} from './game-mode.js?v=2026.12.03.1';
 import {CHALLENGE_PROFILES,MAP_PROFILE_LABELS,chooseChallengeSites,rankChallengeSpecies} from './map-challenge.js?v=2026.12.01.1';
 import {defaultGameStartSite,randomGameFounder,freshGameSeed} from './quick-start.js?v=2026.11.28.4';
 import {mountGameUI} from './game-ui.js?v=2026.11.28.4';
@@ -450,11 +450,20 @@ function update(){
    '（相関であり介入による効果とは限りません）':
    session.pendingImpact?'介入後100ステップの結果を計測中':'';
   $('interventionHelp').textContent=playMode==='game'?
-   '🌱 種まき5pt＝即効（植物だけ）／🌱 緊急広域種まき40pt＝即効で広範囲／🌿 土壌改良10pt＝地力だけを長期改善／🌱 自動種まき240pt＝600step周期投入／💧 自動給水220pt＝土壌と池の水分。🛡 保護区は生存を守り、✨ 進化の聖域はさらに局所交配の変異率を上げる。'+' ✨ 希少イベントで大型報酬：長寿個体35pt／3種共存30pt／5種共存65pt／生命による池づくり60pt／天使・悪魔の羽を両方発見120pt。🌲 広域植生再生40pt・🏞️ 広域生命保護区50pt・🌊 湖沼造成75pt・🏔 大地改造1000pt・🧬 突然変異の波2000pt・✨ 進化の聖域4000ptに加え、🌱 自動種まき機240pt／💧 自動給水機220pt（各600ステップ）を選べます。'+impactText:
-   'テストモードでは従来どおり自由に操作できます。';
+   '🏜 開拓の基本：①乾いた土なら保水整備（7pt）または降雨（8pt） → ②種まき（5pt） → ③土壌改良（10pt）で長期維持。保水は300ステップ続き、地形を直接作りません。水場は穴掘りスライムと雨から生まれます。'+impactText:
+   '🎨 クリエイティブモード：地形を自由に配置・変更できます。ゲーム進行と介入ポイントは適用されません。';
+ for(const item of document.querySelectorAll('[data-creative-only]')){
+  item.hidden=playMode!=='lab';
+  item.style.display=playMode==='lab'?'':'none';
+ }
  for(const button of document.querySelectorAll('[data-mode]')){
   const kind=button.dataset.mode;
-  button.disabled=playMode==='game'&&(session.finished||!['spawn','inspect','food','fertilize','clinic','nursery','oasis','veteranCare','reserveForest','sanctuary','lakeMaker','worldShaper','mutationPulse','evolutionSanctuary','autoSeeder','autoIrrigator','0','1','2','3','4','5'].includes(kind)||(/^[0-5]$/.test(kind)&&(!session.active||session.points<({0:3,1:5,2:2,3:4,4:6,5:7}[kind])))||(kind==='spawn'&&session.active)||(kind==='food'&&(!session.active||session.points<5))||(kind==='fertilize'&&(!session.active||session.points<10))||(kind==='clinic'&&(!session.active||session.points<9))||(kind==='nursery'&&(!session.active||session.points<7))||(kind==='oasis'&&(!session.active||session.points<6))||(kind==='veteranCare'&&(!session.active||session.points<9))||(kind==='reserveForest'&&(!session.active||session.points<40))||(kind==='sanctuary'&&(!session.active||session.points<50))||(kind==='lakeMaker'&&(!session.active||session.points<75))||(kind==='worldShaper'&&(!session.active||session.points<1000))||(kind==='mutationPulse'&&(!session.active||session.points<2000))||(kind==='evolutionSanctuary'&&(!session.active||session.points<4000))||(kind==='autoSeeder'&&(!session.active||session.points<240))||(kind==='autoIrrigator'&&(!session.active||session.points<220)));
+  const creative=button.hasAttribute('data-creative-only');
+  const actionKind=kind==='food'?'seed':kind;
+  button.disabled=playMode==='game'&&(
+   creative||session.finished||
+   (kind==='spawn'?session.active:kind==='inspect'?false:
+    !session.active||!INTERVENTIONS[actionKind]||session.points<INTERVENTIONS[actionKind].cost));
   const requiredPhase=CHALLENGE_UNLOCK_PHASES[kind]??0;
   const phaseLocked=playMode==='game'&&session.exploration&&session.phase<requiredPhase;
   if(phaseLocked)button.disabled=true;
@@ -462,6 +471,7 @@ function update(){
   button.title=button.dataset.baseTitle+(phaseLocked?'｜第'+(requiredPhase+1)+'段階で解放':'');
   if(kind==='food')button.textContent=playMode==='game'?'🌱 種まき・即効（5pt）':'草を補充';
   if(kind==='fertilize')button.textContent=playMode==='game'?'🌿 土壌改良・長期（10pt）':'🌱 土壌改良';
+  if(kind==='moistureRetention')button.textContent=playMode==='game'?'💧 保水整備（7pt）':'💧 保水整備（ゲーム専用）';
   if(kind==='nursery')button.textContent=playMode==='game'?'🪺 繁殖保護区（7pt）':'🪺 繁殖保護区（ゲーム専用）';
   if(kind==='oasis')button.textContent=playMode==='game'?'💧 給水拠点（6pt）':'💧 給水拠点（ゲーム専用）';
   if(kind==='reserveForest')button.textContent=playMode==='game'?'🌱 緊急広域種まき（40pt）':'🌱 緊急広域種まき（ゲーム専用）';
@@ -552,7 +562,7 @@ function reset(){
  game.reset();session.reset();gameUI.reset();screens.clear();knownSpecies.clear();rewardRecorded=false;
  updateDormancySpeedStatus();
  $('startGameConfirm').disabled=true;
- $('terrainEditStatus').textContent='ゲームモードでは土地を1マスずつ改変できます。開始後に地形を選んでください。';
+ $('terrainEditStatus').textContent=playMode==='game'?'🏜 乾燥地の開拓：保水整備 → 種まき → 土壌改良。直接の地形編集はクリエイティブ専用です。':'🎨 クリエイティブ：草地・水辺などの地形を自由に配置できます。';
  currentGameRunId=null;lastGameReport=null;lastGameExportOk=null;lastReproductionSample=null;selected=null;selectedSpecies=null;running=false;mode='spawn';document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));syncSliders();update();render();}
 function updateTerrainLevelLabel(){
  $('terrainLevelName').textContent=TERRAIN_LEVEL_NAMES[Number(mode)]?.[terrainLevel-1]??'レベル '+terrainLevel;
@@ -712,21 +722,20 @@ function interact(e){
   return;
  }
  if(playMode==='game'){
-  if(['0','1','2','3','4','5'].includes(mode)){
-   const kind='terrain'+mode;
-   const success=session.intervene(kind,x,y);
-   const cost={0:3,1:5,2:2,3:4,4:6,5:7}[mode];
-   const label=TERRAIN_NAMES[Number(mode)];
-   $('terrainEditStatus').textContent=success?
-    '✓ '+label+'を1マス作成（-'+cost+'pt）。残り '+session.points+'pt':
-    '変更できません：ポイント不足・既に同じ地形・生命や卵がいるマス・水辺が繋がっていない可能性があります。';
+  if(['0','1','2','3','4','5','lakeMaker','worldShaper'].includes(mode)){
+   $('terrainEditStatus').textContent='この地形編集はクリエイティブ専用です。';
+   return;
   }
   else if(mode==='food')session.intervene('seed',x,y);
   else if(mode==='fertilize')session.intervene('fertilize',x,y);
+  else if(mode==='moistureRetention'){
+   const ok=session.intervene('moistureRetention',x,y);
+   $('terrainEditStatus').textContent=ok?'💧 保水整備を実施。指定範囲の水分を300ステップ維持します。残り '+session.points+'pt':'保水できません：ポイント不足、または対象の土壌が十分に湿っています。';
+  }
   else if(mode==='clinic')session.intervene('clinic',x,y);
   else if(mode==='nursery')session.intervene('nursery',x,y);
   else if(mode==='veteranCare')session.intervene('veteranCare',x,y);
-  else if(['reserveForest','sanctuary','lakeMaker','worldShaper','mutationPulse','evolutionSanctuary','autoSeeder','autoIrrigator'].includes(mode)){
+  else if(['reserveForest','sanctuary','mutationPulse','evolutionSanctuary','autoSeeder','autoIrrigator'].includes(mode)){
    const ok=session.intervene(mode,x,y);
    $('terrainEditStatus').textContent=ok?'大規模介入を実施。残り '+session.points+'pt':'介入できません：ポイント不足・適切な場所がない・生命や卵が占有中の可能性があります。';
   }
@@ -740,6 +749,8 @@ function interact(e){
   }
  }else{
   if(['0','1','2','3','4','5'].includes(mode))game.paint(x,y,Number(mode),brush,terrainLevel);
+  else if(mode==='lakeMaker')game.paint(x,y,1,3,2);
+  else if(mode==='worldShaper')game.paint(x,y,4,5,3);
   else if(['clinic','nursery','oasis'].includes(mode))game.log('info','この介入はゲームモード専用');
   else if(mode==='food'){game.paint(x,y,0,brush);game.log('info','プレイヤーが草を補充');}
   else if(mode==='fertilize')game.fertilize(x,y,brush);
@@ -777,9 +788,8 @@ canvas.addEventListener('pointerdown',e=>{
   }
   // Painting one distinct tile per pointer move spends the normal game
   // intervention cost. Failed edits never spend points.
-  if(painting&&!panEnabled&&
-   ((playMode==='lab'&&['0','1','2','3','4','5','fertilize'].includes(mode))||
-    (playMode==='game'&&['0','1','2','3','4','5'].includes(mode))))interact(e);
+  if(painting&&!panEnabled&&playMode==='lab'&&
+   ['0','1','2','3','4','5','fertilize','lakeMaker','worldShaper'].includes(mode))interact(e);
  });
  function endPointer(e){if(panGesture?.pointerId===e.pointerId){panGesture=null;canvas.classList.remove('dragging');}painting=false;}
  canvas.addEventListener('pointerup',endPointer);canvas.addEventListener('pointercancel',endPointer);
@@ -789,9 +799,8 @@ document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',(
  mode=b.dataset.mode;
  document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));
  updateTerrainLevelLabel();
- if(['0','1','2','3','4','5'].includes(mode)&&playMode==='game')
-  $('terrainEditStatus').textContent='選択中：'+TERRAIN_NAMES[Number(mode)]+
-   '｜1マスずつ操作。クリック・ドラッグで地形を変化させ、介入ポイントを消費します。';
+ if(['0','1','2','3','4','5'].includes(mode)&&playMode==='lab')
+  $('terrainEditStatus').textContent='🎨 クリエイティブ：'+TERRAIN_NAMES[Number(mode)]+'を自由に編集できます。';
 }));
 updateTerrainLevelLabel();
 document.querySelectorAll('[data-event-type]').forEach(input=>{
