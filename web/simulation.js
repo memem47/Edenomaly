@@ -1894,7 +1894,7 @@ export class Ecosystem{
   }
  }
  reset(){
-  this.rng=this.initialSeed||971253;this.units=[];this.eggs=[];this.food=[];this.corpses=[];this.species=new Map();this.speciesSamples=new Map();this.logs=[];this.effects=[];this.history=[];this.discoveries=[];this.interventionVisuals=[];this.automationZones=[];this.tick=0;this.mutationPulseUntil=0;this.nextId=1;this.recycled=0;this.introducedCount=0;this.runStartTick=null;this.runEndedTick=null;this.founderSpeciesCount=0;this.ecosystemBalance=0;this.deathCauses={};this.deathRecords=[];this.infectionCases=0;this.infectionRecoveries=0;this.infectionIntroductions=0;this.supportZones=[];this.courtshipFailures={};this.courtshipStarts=0;this.mateApproachStarts=0;this.mateApproachStalled=0;this.matings=0;this.migrations=0;this.terrainCrossings=0;this.courtships=[];this.eggTrails=[];this.recycledByTerrain=[0,0,0,0,0,0];this.growth=70;this.waterweedGrowth=140;this.stress=15;this.rainfall=25;this.weather='sunny';this.weatherUntil=240;this.weatherStrength=0;this.baseTemperature=22;this.temperature=22;this.temperatureHistory=[];this.climateEnabled=true;this.seasonLength=600;
+  this.rng=this.initialSeed||971253;this.units=[];this.eggs=[];this.food=[];this.corpses=[];this.species=new Map();this.speciesSamples=new Map();this.logs=[];this.effects=[];this.history=[];this.discoveries=[];this.interventionVisuals=[];this.automationZones=[];this.moistureRetentionZones=[];this.tick=0;this.mutationPulseUntil=0;this.nextId=1;this.recycled=0;this.introducedCount=0;this.runStartTick=null;this.runEndedTick=null;this.founderSpeciesCount=0;this.ecosystemBalance=0;this.deathCauses={};this.deathRecords=[];this.infectionCases=0;this.infectionRecoveries=0;this.infectionIntroductions=0;this.supportZones=[];this.courtshipFailures={};this.courtshipStarts=0;this.mateApproachStarts=0;this.mateApproachStalled=0;this.matings=0;this.migrations=0;this.terrainCrossings=0;this.courtships=[];this.eggTrails=[];this.recycledByTerrain=[0,0,0,0,0,0];this.growth=70;this.waterweedGrowth=140;this.stress=15;this.rainfall=25;this.weather='sunny';this.weatherUntil=240;this.weatherStrength=0;this.baseTemperature=22;this.temperature=22;this.temperatureHistory=[];this.climateEnabled=true;this.seasonLength=600;
   this._waterRegionTick=null;this._waterRegions=null;
   this.eggOnlySteps=0;this.longestEggOnlySteps=0;this.eggRescueProgress=0;
   this.setupTerrain();
@@ -2094,6 +2094,7 @@ export class Ecosystem{
   this.eggOnlySteps=this.units.length===0&&this.eggs.length>0?this.eggOnlySteps+1:0;
   this.longestEggOnlySteps=Math.max(this.longestEggOnlySteps,this.eggOnlySteps);
   this.runAutomationZones();
+  if(this.moistureRetentionZones?.length)this.moistureRetentionZones=this.moistureRetentionZones.filter(z=>z.until>this.tick);
   this.updateWeather();
   this.updateExcavations();
   this.updateTemperature();
@@ -2114,7 +2115,12 @@ export class Ecosystem{
     const biome=this.tiles[i];
     if(biome===1){this.soilWater[i]=Math.max(70,this.soilWater[i]);continue;}
     const rain=this.weather==='rain'?(.8+this.rainfall*.025)*(biome===0?1:biome===4?1.45:biome===2?.72:.35):0;
-    const evaporation=clamp(.14+Math.max(0,this.temperature-22)*.025,0,.85)*(biome===0?.78:biome===4?.4:biome===5?1.6:biome===2?1.2:.65);
+    let evaporation=clamp(.14+Math.max(0,this.temperature-22)*.025,0,.85)*(biome===0?.78:biome===4?.4:biome===5?1.6:biome===2?1.2:.65);
+    // Retention is a localized soil treatment, not a terrain change or rain.
+    if(this.moistureRetentionZones?.some(z=>{
+     const dx=(i%NX)-Math.floor(z.x/CELL),dy=Math.floor(i/NX)-Math.floor(z.y/CELL);
+     return dx*dx+dy*dy<=4;
+    }))evaporation*=.25;
     this.soilWater[i]=clamp(this.soilWater[i]+rain-evaporation,0,100);
    }
    const next=this.grass.slice();
