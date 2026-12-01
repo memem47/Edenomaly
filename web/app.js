@@ -1,5 +1,5 @@
 import {zipFiles} from './zip-log.js?v=2026.11.07.4';
-import {mountFounderScreens} from './founder-screens.js?v=2026.11.29.2';
+import {mountFounderScreens} from './founder-screens.js?v=2026.12.02.1';
 import {mountDashboardTabs} from './dashboard-tabs.js?v=2026.11.28.4';
 import {abilityListHTML} from './ability-bars.js?v=2026.11.28.4';
 import {BASIC_STAT_GROUPS,basicStatScore} from './basic-stat-score.js';
@@ -22,7 +22,7 @@ const $=id=>document.getElementById(id);
 const dashboard=mountDashboardTabs(document);
 // Release label is bundled with the running source; comparison uses a
 // separately published manifest from the repository's main branch.
-const BUILD_VERSION='2026.12.01.3';
+const BUILD_VERSION='2026.12.02.1';
 const VERSION_SOURCE='https://raw.githubusercontent.com/memem47/Edenomaly/main/web/version.json';
 $('buildVersion').textContent=BUILD_VERSION;
 async function checkLatestVersion(){
