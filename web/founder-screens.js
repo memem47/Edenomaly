@@ -3,7 +3,7 @@ import {FOUNDER_BUDGET,FOUNDER_TRAITS,FOUNDER_FIELDS,formatTrait,editFounderGeno
 import {founderTraitHelp} from './founder-trait-help.js';
 import {BASIC_STATS,basicStatLevel,editBasicStat,founderSkills,trainFounderSkill,skillTrainingGenes} from './basic-stats.js';
 import {founderFormulaHTML} from './founder-formulas.js';
-import {derivedDashboardHTML,refreshDerivedDashboard} from './founder-derived-dashboard.js';
+import {derivedDashboardHTML,refreshDerivedDashboard} from './founder-derived-dashboard.js?v=2026.12.02.1';
 import {morphology,dietProfile,terrainFitness,genomeCode} from './simulation.js';
 import {drawFounderAppearance} from './founder-preview.js?v=2026.11.24.1';
 import {createDiscoveryToastQueue} from './discovery-toast-queue.js?v=2026.11.24.1';
