@@ -2992,7 +2992,7 @@ export class Ecosystem{
     const i=yy*NX+xx,t=this.tiles[i];
     if(z.kind==='autoSeeder'){
      if(t!==0&&t!==2&&t!==4)continue;
-     if(t===2&&this.soilWater[i]<12)continue;
+     if(this.soilWater[i]<16)continue; // Automatic seeds obey the same soil-moisture gate as manual seeds.
      const adjacent=[i-1,i+1,i-NX,i+NX].filter(j=>j>=0&&j<this.tiles.length);
      if(t===2&&this.wildernessMode&&adjacent.some(j=>this.tiles[j]===0)){
       this.tiles[i]=0;this.terrainLevels[i]=2;
