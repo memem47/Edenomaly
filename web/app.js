@@ -456,6 +456,9 @@ function update(){
   item.hidden=playMode!=='lab';
   item.style.display=playMode==='lab'?'':'none';
  }
+ for(const id of ['terrainLevel','brush']){
+  const label=$(id)?.closest('label');if(label)label.style.display=playMode==='lab'?'':'none';
+ }
  for(const button of document.querySelectorAll('[data-mode]')){
   const kind=button.dataset.mode;
   const creative=button.hasAttribute('data-creative-only');
