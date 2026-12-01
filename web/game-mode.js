@@ -64,8 +64,8 @@ export const GAME_PHASES=Object.freeze([
  {name:'未知の進化',goal:'希少種や長期生存・生態系の歴史を発見する'}
 ]);
 export const CHALLENGE_UNLOCK_PHASES=Object.freeze({
- reserveForest:1,autoSeeder:1,autoIrrigator:1,lakeMaker:1,
- sanctuary:2,worldShaper:2,mutationPulse:3,evolutionSanctuary:3
+ reserveForest:1,autoSeeder:1,autoIrrigator:1,
+ sanctuary:2,mutationPulse:3,evolutionSanctuary:3
 });
 export class GameSession{
  constructor(world){this.world=world;this.reset();}
