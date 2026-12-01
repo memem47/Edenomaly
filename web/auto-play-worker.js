@@ -1,5 +1,5 @@
 // Browser counterpart to npm run auto-play; runs completely off the UI thread.
-import {runAutoTrial,analyzeAutoRuns,toCSV,fields,timelineFields,actionFields,achievementFields} from './auto-play-core.js';
+import {runAutoTrial,analyzeAutoRuns,toCSV,fields,timelineFields,actionFields,achievementFields} from './auto-play-core.js?v=2026.12.03.1';
 import {speciesReport,speciesCSV} from './species-statistics.js';
 let cancelled=false,working=false;
 self.onmessage=async event=>{
