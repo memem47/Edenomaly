@@ -1,6 +1,6 @@
 // Cross-platform deterministic unattended game engine: runs in Node and Web Workers.
-import {Ecosystem} from './simulation.js';
-import {GameSession,INTERVENTIONS,GAME_PHASES} from './game-mode.js';
+import {Ecosystem} from './simulation.js?v=2026.12.03.1';
+import {GameSession,INTERVENTIONS,GAME_PHASES} from './game-mode.js?v=2026.12.03.1';
 import {chooseChallengeSites,rankChallengeSpecies} from './map-challenge.js';
 import {randomGameFounder} from './quick-start.js';
 import {observeEcology} from './ecology-log.js';
