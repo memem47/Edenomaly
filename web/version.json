@@ -1,4 +1,4 @@
 {
-  "version": "2026.12.01.2",
-  "description": "起動失敗時にJavaScriptモジュールの具体的な読み込みエラーを画面表示し、初期化監視の誤検知を減らす"
+  "version": "2026.12.01.3",
+  "description": "起動不具合修正：派生能力画面で廃止済みalbino参照をpigmentVariantへ変更、個体詳細の白黒表示も統一"
 }
