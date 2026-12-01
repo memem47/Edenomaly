@@ -481,10 +481,10 @@ function update(){
   if(kind==='sanctuary')button.textContent=playMode==='game'?'🏞️ 広域保護区（50pt）':'🏞️ 広域保護区（ゲーム専用）';
   if(kind==='autoSeeder')button.textContent=playMode==='game'?'🌱 自動種まき機（240pt）':'🌱 自動種まき機（ゲーム専用）';
   if(kind==='autoIrrigator')button.textContent=playMode==='game'?'💧 自動給水機（220pt）':'💧 自動給水機（ゲーム専用）';
-  if(kind==='worldShaper')button.textContent=playMode==='game'?'🏔 大地改造（1000pt）':'🏔 大地改造（ゲーム専用）';
+  if(kind==='worldShaper')button.textContent='🎨 広域湿地を描く（無料）';
   if(kind==='mutationPulse')button.textContent=playMode==='game'?'🧬 突然変異の波（2000pt）':'🧬 突然変異の波（ゲーム専用）';
   if(kind==='evolutionSanctuary')button.textContent=playMode==='game'?'✨ 進化の聖域・変異強化（4000pt）':'✨ 進化の聖域（ゲーム専用）';
-  if(kind==='lakeMaker')button.textContent=playMode==='game'?'🌊 湖を造成（75pt）':'🌊 湖を造成（ゲーム専用）';
+  if(kind==='lakeMaker')button.textContent='🎨 湖を描く（無料）';
   if(kind==='veteranCare')button.textContent=playMode==='game'?'🛡 長寿個体支援（9pt）':'🛡 長寿個体支援（ゲーム専用）';
   if(kind==='clinic')button.textContent=playMode==='game'?'🩺 防疫・治療（9pt）':'🩺 防疫（ゲーム専用）';
  }
